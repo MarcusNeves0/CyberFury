@@ -39,9 +39,11 @@ const DISTRICT_ENERGY_RATE = 0.3;
 const DISTRICT_ATTACK_SPEED = 0.75; // recarga do golpe multiplicada por isto
 // Andar
 const FLOOR_COLS = 4, FLOOR_ROWS = 3; // grade onde as salas são sorteadas
-const ROOM_W = 900, ROOM_H = 520;     // área andável de cada sala (o mesmo papel da arena)
-const ROOM_WALL = 22;                 // mureta em volta da sala (desenhada pelo piso da Praça Neon)
-const CELL_X = ROOM_W + 340, CELL_Y = ROOM_H + 300; // distância entre salas vizinhas (o resto é passarela)
+// Área andável de cada sala (o mesmo papel da arena): pequena, média ou grande
+const ROOM_SIZES = { small: { w: 760, h: 440 }, medium: { w: 900, h: 520 }, large: { w: 1060, h: 580 } };
+const ROOM_WALL = 22;                 // mureta em volta da sala (desenhada pelo piso)
+const CELL_X = 1060 + 340, CELL_Y = 580 + 300; // casa da grade: cabe a sala grande + passarela
+const FLOOR_MIN_ROOMS = 7, FLOOR_MAX_ROOMS = 10;
 const FLOOR_MARGIN = 260;             // vazio em volta do andar
 const CORRIDOR_HALF = 74;             // meia largura da passarela
 const CORRIDOR_WALK = CORRIDOR_HALF - FIGHTER_RADIUS - 4; // até onde o centro do lutador vai, de lado
@@ -109,17 +111,48 @@ function generateFloor(count) {
             if (b && !links.some(([p, q]) => (p === a && q === b) || (p === b && q === a)) && Math.random() < 0.2) links.push([a, b]);
         }
     }
-    // Retângulos no mundo
+    // Tipos: a final é a mais distante (em passarelas) da inicial; loja e clínica ficam de preferência fora do
+    // caminho entre as duas (vale a pena explorar); o resto é de combate
+    const neighbors = r => links.filter(([p, q]) => p === r || q === r).map(([p, q]) => (p === r ? q : p));
+    const dist = new Map([[start, 0]]);
+    const parent = new Map();
+    const queue = [start];
+    while (queue.length) {
+        const r = queue.shift();
+        for (const o of neighbors(r)) {
+            if (!dist.has(o)) { dist.set(o, dist.get(r) + 1); parent.set(o, r); queue.push(o); }
+        }
+    }
+    const far = Math.max(...rooms.map(r => dist.get(r)));
+    const finals = rooms.filter(r => dist.get(r) === far);
+    const final = finals[Math.floor(Math.random() * finals.length)];
+    const mainPath = new Set([final]);
+    for (let r = final; parent.has(r); r = parent.get(r)) mainPath.add(parent.get(r));
+    for (const r of rooms) r.type = r === start ? 'start' : r === final ? 'final' : 'combat';
+    const spare = rooms.filter(r => r.type === 'combat').sort((a, b) => (mainPath.has(a) - mainPath.has(b)) || (Math.random() - 0.5));
+    for (const special of ['shop', 'clinic']) {
+        const room = spare.shift();
+        if (room && rooms.filter(r => r.type === 'combat').length > 2) room.type = special;
+    }
+    // Tamanho e estilo de cada sala, e o retângulo no mundo (centrado na casa da grade)
     for (const r of rooms) {
-        r.x0 = FLOOR_MARGIN + r.gx * CELL_X;
-        r.y0 = FLOOR_MARGIN + r.gy * CELL_Y;
-        r.x1 = r.x0 + ROOM_W;
-        r.y1 = r.y0 + ROOM_H;
-        r.cx = (r.x0 + r.x1) / 2;
-        r.cy = (r.y0 + r.y1) / 2;
+        const size = r.type === 'final' ? ROOM_SIZES.large
+            : r.type === 'start' ? ROOM_SIZES.medium
+            : r.type === 'shop' || r.type === 'clinic' ? ROOM_SIZES.small
+            : [ROOM_SIZES.small, ROOM_SIZES.medium, ROOM_SIZES.large][Math.floor(Math.random() * 3)];
+        r.w = size.w;
+        r.h = size.h;
+        r.style = Math.random() < 0.5 ? 'plaza' : 'rooftop';
+        const ccx = FLOOR_MARGIN + r.gx * CELL_X + CELL_X / 2, ccy = FLOOR_MARGIN + r.gy * CELL_Y + CELL_Y / 2;
+        r.x0 = ccx - r.w / 2;
+        r.y0 = ccy - r.h / 2;
+        r.x1 = r.x0 + r.w;
+        r.y1 = r.y0 + r.h;
+        r.cx = ccx;
+        r.cy = ccy;
         r.links = [];
         r.visited = false;
-        r.cleared = false;
+        r.cleared = r.type !== 'combat' && r.type !== 'final'; // loja, clínica e início não têm luta
         r.cache = null;
     }
     const corridors = links.map(([a, b]) => {
@@ -134,41 +167,69 @@ function generateFloor(count) {
         q.links.push(c);
         return c;
     });
-    // Distância (em passarelas) até a sala inicial: a mais longe é a final
-    const dist = new Map([[start, 0]]);
-    const queue = [start];
-    while (queue.length) {
-        const r = queue.shift();
-        for (const c of r.links) {
-            const o = c.a === r ? c.b : c.a;
-            if (!dist.has(o)) { dist.set(o, dist.get(r) + 1); queue.push(o); }
-        }
-    }
-    const far = Math.max(...rooms.map(r => dist.get(r)));
-    const finals = rooms.filter(r => dist.get(r) === far);
-    const final = finals[Math.floor(Math.random() * finals.length)];
-    for (const r of rooms) r.type = r === start ? 'start' : r === final ? 'final' : 'combat';
     start.visited = true;
-    start.cleared = true;
     return { rooms, corridors, start, final };
 }
 
-// Obstáculos da Praça Neon em cada sala (sem tampar a boca das passarelas)
+// --- Salas montadas na hora, no tema da Neon City ---
+// Cada sala sorteia um piso (Praça ou Telhado), as peças desse piso e um padrão de arrumação. As peças nunca
+// tampam a boca das passarelas nem o caminho entre elas e o meio da sala (dá sempre para atravessar).
+const NEON_PIECES = { plaza: ['tree', 'box', 'box'], rooftop: ['watertank', 'ac', 'antenna'] };
+const ROOM_PATTERNS = ['scatter', 'ring', 'lanes', 'islands', 'mirror'];
+
 function furnishRoom(room) {
-    if (room.type === 'start') return [];
-    const saved = arena;
-    arena = { left: room.x0, top: room.y0, right: room.x1, bottom: room.y1 };
-    const layout = MAPS.plaza[room.type === 'final' || Math.random() < 0.5 ? 'team' : 'duel'];
+    if (room.type !== 'combat' && room.type !== 'final') return [];
+    const pieces = NEON_PIECES[room.style];
+    const pick = () => pieces[Math.floor(Math.random() * pieces.length)];
+    const { x0, y0, w, h, cx, cy } = room;
+    const at = (fx, fy) => ({ x: x0 + fx * w, y: y0 + fy * h });
+    const pattern = ROOM_PATTERNS[Math.floor(Math.random() * ROOM_PATTERNS.length)];
+    let spots = [];
+    if (pattern === 'scatter') {
+        const n = 6 + Math.floor(Math.random() * 5);
+        for (let i = 0; i < n; i++) spots.push({ ...at(0.1 + Math.random() * 0.8, 0.12 + Math.random() * 0.76), kind: pick() });
+    } else if (pattern === 'ring') {
+        const kind = pick(), n = 8, rad = Math.min(w, h) * 0.32;
+        for (let i = 0; i < n; i++) {
+            const a = (i / n) * Math.PI * 2 + Math.PI / n;
+            spots.push({ x: cx + Math.cos(a) * rad * (w / h > 1.4 ? 1.4 : 1), y: cy + Math.sin(a) * rad, kind });
+        }
+    } else if (pattern === 'lanes') {
+        const kind = pick();
+        const across = Math.random() < 0.5;
+        for (const f of [0.3, 0.7]) {
+            for (let k = 0.15; k <= 0.86; k += across ? 0.14 : 0.2) spots.push({ ...(across ? at(k, f) : at(f, k)), kind });
+        }
+    } else if (pattern === 'islands') {
+        for (let i = 0; i < 3; i++) {
+            const c = at(0.2 + Math.random() * 0.6, 0.2 + Math.random() * 0.6), kind = pick();
+            for (let k = 0; k < 3; k++) spots.push({ x: c.x + (Math.random() - 0.5) * 90, y: c.y + (Math.random() - 0.5) * 60, kind });
+        }
+    } else {
+        // espelhado: metade sorteada e a outra metade igual, do outro lado
+        const n = 3 + Math.floor(Math.random() * 3);
+        for (let i = 0; i < n; i++) {
+            const fx = 0.1 + Math.random() * 0.33, fy = 0.12 + Math.random() * 0.76, kind = pick();
+            spots.push({ ...at(fx, fy), kind }, { ...at(1 - fx, fy), kind });
+        }
+    }
+    // O que não pode ser tampado: as bocas das passarelas e o caminho de cada uma até o meio da sala
     const mouths = room.links.map(c => corridorMouth(c, room));
-    const list = layout.map(([kind, fx, fy]) => {
-        const p = arenaPoint(fx, fy);
-        return makeObstacle(kind, p.x, p.y);
-    }).filter(o => {
-        const c = isRound(o) ? { x: o.x, y: o.y } : obstacleCenter(o);
-        return mouths.every(m => Math.hypot(c.x - m.x, c.y - m.y) > 170);
-    });
-    arena = saved;
-    return list;
+    const nearSegment = (p, a, b) => {
+        const dx = b.x - a.x, dy = b.y - a.y, len2 = dx * dx + dy * dy || 1;
+        const k = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2));
+        return Math.hypot(p.x - (a.x + dx * k), p.y - (a.y + dy * k));
+    };
+    const kept = [];
+    for (const s of spots) {
+        if (s.x < x0 + 40 || s.x > x0 + w - 40 || s.y < y0 + 40 || s.y > y0 + h - 40) continue;
+        if (mouths.some(m => Math.hypot(s.x - m.x, s.y - m.y) < 150)) continue;
+        if (mouths.some(m => nearSegment(s, m, { x: cx, y: cy }) < 58)) continue;
+        if (Math.hypot(s.x - cx, s.y - cy) < 60) continue;
+        if (kept.some(k => Math.hypot(k.x - s.x, k.y - s.y) < 62)) continue;
+        kept.push(s);
+    }
+    return kept.map(s => makeObstacle(s.kind, s.x, s.y));
 }
 
 // Ponto onde a passarela encontra a sala
@@ -181,7 +242,7 @@ function corridorMouth(c, room) {
 function startFloor(n) {
     const d = district;
     d.floor = n;
-    const count = Math.min(FLOOR_COLS * FLOOR_ROWS - 3, 5 + n);
+    const count = Math.min(FLOOR_MAX_ROOMS, FLOOR_MIN_ROOMS - 1 + n); // 7 salas no andar 1, uma a mais por andar
     Object.assign(d, generateFloor(count));
     d.walkable = null; // área andável do andar novo (montada no primeiro uso)
     // O que o setupArena faria, mas para o andar inteiro
@@ -206,7 +267,10 @@ function startFloor(n) {
     d.spawns = [];
     d.portal = null;
     d.capsules = [];
+    d.chips = [];
     d.groups = [];
+    if (d.credits === undefined) d.credits = 0; // o caixa passa de um andar para o outro
+    setupStations();
     setArenaTo(d.start);
     const players = fighters.filter(f => !f.isMob);
     players.forEach((f, i) => {
@@ -215,6 +279,10 @@ function startFloor(n) {
         f.kbx = 0; f.kby = 0;
         f.dash = null;
         if (f.isDead) revivePlayer(f, f.x, f.y);
+        // O que a loja dá "neste andar" acaba quando o andar muda
+        f.districtDamage = 0;
+        f.dashMax = DASH_CHARGES;
+        f.dashCharges = Math.min(f.dashCharges, DASH_CHARGES);
     });
     bringTurrets(d.start);
     d.cam = null; // a câmera pula direto para o grupo
@@ -242,6 +310,7 @@ function updateDistrict() {
     slowEnergyGain();
     updateDashes();
     updateCapsules();
+    updateChips();
     // Inimigos que já terminaram de cair saem da lista
     if (d.steps % 30 === 0) fighters = fighters.filter(f => !(f.isMob && f.isDead && f.deathTimer <= 0));
 
@@ -440,6 +509,7 @@ function districtOnKill(mob, killer) {
     if (!d) return;
     d.kills++;
     if (killer && !killer.isMob && alive(killer)) killer.energy = Math.min(killer.maxEnergy, killer.energy + ROOM_KILL_ENERGY);
+    dropChips(mob);
     // Cápsula de vida: sorte, ou garantida depois de muitos abates sem nenhuma
     d.sinceCapsule = (d.sinceCapsule || 0) + 1;
     if (Math.random() < CAPSULE_CHANCE || d.sinceCapsule >= CAPSULE_PITY) {
@@ -567,7 +637,7 @@ function updateDashes() {
     for (const f of fighters) {
         if (f.isMob || f.dashCharges === undefined) continue;
         if (f.dashInvuln > 0) f.dashInvuln--;
-        if (f.dashCharges < DASH_CHARGES && ++f.dashRecharge >= DASH_RECHARGE) { f.dashCharges++; f.dashRecharge = 0; }
+        if (f.dashCharges < (f.dashMax || DASH_CHARGES) && ++f.dashRecharge >= DASH_RECHARGE) { f.dashCharges++; f.dashRecharge = 0; }
         if (!f.dash) continue;
         if (!alive(f)) { f.dash = null; continue; }
         f.x += f.dash.dir.x * DASH_SPEED;
@@ -626,6 +696,7 @@ function districtView() {
     if (d.locked || !group.length) {
         tx = d.current.cx;
         ty = d.current.cy - CAMERA_LIFT;
+        tz = Math.min(1, WORLD_W / (d.current.w + 150), WORLD_H / (d.current.h + 240)); // a sala grande cabe inteira
     } else {
         const xs = group.map(f => f.x), ys = group.map(f => f.y);
         tx = (Math.min(...xs) + Math.max(...xs)) / 2;
@@ -672,7 +743,7 @@ function drawDistrictWorld() {
         if (!r.visited) {
             // Sala ainda não vista: mais escura
             ctx.fillStyle = 'rgba(4, 2, 12, 0.45)';
-            ctx.fillRect(r.x0 - ROOM_WALL, r.y0 - ROOM_WALL, ROOM_W + ROOM_WALL * 2, ROOM_H + ROOM_WALL * 2);
+            ctx.fillRect(r.x0 - ROOM_WALL, r.y0 - ROOM_WALL, r.w + ROOM_WALL * 2, r.h + ROOM_WALL * 2);
         }
     }
     // Passarelas (por cima da mureta, abrindo a passagem)
@@ -800,22 +871,24 @@ function drawPortal(p) {
     ctx.restore();
 }
 
-// Piso de uma sala (o da Praça Neon), desenhado uma vez numa imagem com M de folga em volta
+// Piso de uma sala (Praça Neon ou Telhado), desenhado uma vez numa imagem com M de folga em volta
 function renderRoomFloor(room, M) {
     const canvasRoom = document.createElement('canvas');
-    canvasRoom.width = ROOM_W + M * 2;
-    canvasRoom.height = ROOM_H + M * 2;
+    canvasRoom.width = room.w + M * 2;
+    canvasRoom.height = room.h + M * 2;
     const g = canvasRoom.getContext('2d');
-    const saved = arena;
-    arena = { left: M, top: M, right: M + ROOM_W, bottom: M + ROOM_H };
-    renderPlazaFloor(g);
-    arena = saved;
+    const savedArena = arena, savedState = mapState;
+    arena = { left: M, top: M, right: M + room.w, bottom: M + room.h };
+    mapState = { ...savedState, puddles: [] }; // o piso do Telhado desenha as poças do mapa: aqui não há
+    if (room.style === 'rooftop') renderRooftopFloor(g); else renderPlazaFloor(g);
+    arena = savedArena;
+    mapState = savedState;
     // Só a sala e o brilho da mureta: o resto fica transparente (aparece a cidade lá embaixo)
     const keep = ROOM_WALL + 14;
     g.globalCompositeOperation = 'destination-in';
     g.shadowBlur = 0;
     g.fillStyle = '#000'; // opaco: o que estava antes era um degradê transparente e apagava tudo
-    g.fillRect(M - keep, M - keep, ROOM_W + keep * 2, ROOM_H + keep * 2);
+    g.fillRect(M - keep, M - keep, room.w + keep * 2, room.h + keep * 2);
     return canvasRoom;
 }
 
@@ -850,12 +923,13 @@ function updateDistrictBar() {
     const d = district;
     if (!d || !d.bar) return;
     const left = d.rooms.filter(r => !r.cleared).length;
+    const cash = `💰 ${d.credits}¢`;
     const mobs = fighters.filter(f => f.isMob && alive(f)).length + d.spawns.length + d.groups.reduce((n, g) => n + g.length, 0);
     const text = d.phase === 'fight'
-        ? `🏙️ ANDAR ${d.floor} · ${d.current.type === 'final' ? 'SALA FINAL' : 'SALA EM LUTA'} · ONDA ${Math.max(1, d.wave)}/${d.waves} · ${mobs} inimigos`
+        ? `🏙️ ANDAR ${d.floor} · ${d.current.type === 'final' ? 'SALA FINAL' : 'SALA EM LUTA'} · ONDA ${Math.max(1, d.wave)}/${d.waves} · ${mobs} inimigos · ${cash}`
         : d.phase === 'floorClear'
-            ? `🏙️ ANDAR ${d.floor} LIMPO · entrem no portal da sala final`
-            : `🏙️ ANDAR ${d.floor} · ${left} salas para limpar · ${d.kills} inimigos derrotados`;
+            ? `🏙️ ANDAR ${d.floor} LIMPO · entrem no portal da sala final · ${cash}`
+            : `🏙️ ANDAR ${d.floor} · ${left} salas para limpar · ${d.kills} inimigos derrotados · ${cash}`;
     if (text !== d.barText) { d.bar.innerText = text; d.barText = text; }
 }
 
@@ -863,6 +937,8 @@ function updateDistrictBar() {
 function drawDistrictGround() {
     const d = district;
     if (!d) return;
+    drawStations();
+    for (const c of d.chips) drawChip(c);
     for (const c of d.capsules) drawCapsule(c);
     const t = d.steps;
     for (const s of d.spawns) {
@@ -890,7 +966,17 @@ function drawDistrictOverlay() {
     if (!d) return;
     for (const f of fighters) {
         if (f.isMob || !alive(f) || f.dashCharges === undefined) continue;
-        for (let i = 0; i < DASH_CHARGES; i++) {
+        const charges = f.dashMax || DASH_CHARGES;
+        if (f.districtShield > 0) {
+            // Escudo da loja: bolha ciano em volta
+            ctx.save();
+            ctx.globalAlpha = 0.35 + 0.15 * Math.sin(d.steps * 0.2);
+            ctx.strokeStyle = '#3ff6ff';
+            ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.ellipse(f.x, f.chestY, 26, 34, 0, 0, Math.PI * 2); ctx.stroke();
+            ctx.restore();
+        }
+        for (let i = 0; i < charges; i++) {
             const full = i < f.dashCharges;
             const part = !full && i === f.dashCharges ? f.dashRecharge / DASH_RECHARGE : 0;
             ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
@@ -899,6 +985,7 @@ function drawDistrictOverlay() {
             ctx.fillRect(f.x - 14 + i * 16, f.y + 11, 12 * (full ? 1 : part), 2);
         }
     }
+    for (const p of d.prompts || []) drawPrompt(...p);
     drawMinimap();
     if (d.fade > 0) {
         ctx.save();
@@ -916,8 +1003,8 @@ function drawMinimap() {
     const w = cell * FLOOR_COLS, h = Math.round(cell * FLOOR_ROWS * (CELL_Y / CELL_X) * 1.25);
     const x0 = canvasWidth - w - 16, y0 = 16;
     const sx = w / (FLOOR_COLS * CELL_X), sy = h / (FLOOR_ROWS * CELL_Y);
-    const mx = x => x0 + (x - FLOOR_MARGIN + (CELL_X - ROOM_W) / 2) * sx;
-    const my = y => y0 + (y - FLOOR_MARGIN + (CELL_Y - ROOM_H) / 2) * sy;
+    const mx = x => x0 + (x - FLOOR_MARGIN) * sx;
+    const my = y => y0 + (y - FLOOR_MARGIN) * sy;
     const known = r => r.visited || r.links.some(c => (c.a === r ? c.b : c.a).visited);
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -939,12 +1026,17 @@ function drawMinimap() {
     ctx.textBaseline = 'middle';
     for (const r of d.rooms) {
         if (!known(r)) continue;
-        const rx = mx(r.x0), ry = my(r.y0), rw = ROOM_W * sx, rh = ROOM_H * sy;
+        const rx = mx(r.x0), ry = my(r.y0), rw = r.w * sx, rh = r.h * sy;
         const fighting = r === d.current && d.locked;
         const look = fighting ? { fill: 'rgba(255, 59, 107, 0.45)', line: '#ff3b6b', mark: '!', color: '#ffd0da' }
             : r.cleared ? { fill: 'rgba(109, 255, 138, 0.28)', line: '#6dff8a', mark: r.type === 'start' ? '⌂' : '✓', color: '#c8ffd4' }
             : { fill: 'rgba(60, 60, 90, 0.5)', line: '#7a7a9a', mark: '?', color: '#9a9ab8', dashed: true };
         if (r.type === 'final') Object.assign(look, { mark: d.portal ? '◎' : '☠', color: d.portal ? '#ffd23f' : '#ffb347' });
+        if (r.type === 'shop') Object.assign(look, { fill: 'rgba(255, 210, 63, 0.25)', line: '#ffd23f', mark: '$', color: '#ffe9a0', dashed: !r.visited });
+        if (r.type === 'clinic') {
+            const used = d.stations && d.stations.some(s => s.room === r && s.used);
+            Object.assign(look, { fill: used ? 'rgba(60, 60, 90, 0.5)' : 'rgba(109, 255, 138, 0.2)', line: used ? '#7a7a9a' : '#6dff8a', mark: '✚', color: used ? '#7a7a9a' : '#c8ffd4', dashed: !r.visited });
+        }
         ctx.fillStyle = look.fill;
         ctx.fillRect(rx, ry, rw, rh);
         ctx.lineWidth = 1.5;
@@ -966,5 +1058,256 @@ function drawMinimap() {
         ctx.fillStyle = '#ffffff';
         ctx.beginPath(); ctx.arc(mx(f.x), my(f.y), 3, 0, Math.PI * 2); ctx.fill();
     }
+    ctx.restore();
+}
+
+// =====================================================================
+// Créditos, loja e clínica
+// =====================================================================
+// Todo inimigo derrotado solta créditos (chips dourados, puxados por quem passa perto) para o caixa do grupo.
+// A loja tem itens em pedestais; a clínica tem uma máquina de cura de uso único. Para comprar ou usar, o
+// jogador para perto e aperta o botão de golpe (o aviso aparece em cima, com a tecla de quem está mais perto).
+const CHIP_VALUE = { zombie: 1, minirobot: 2 };
+const CHIP_LIFE = 900;          // some depois de 15 s
+const CHIP_MAGNET = 140;
+const STATION_REACH = 50;       // distância para comprar/usar
+const CLINIC_HEAL = 0.5;        // a clínica cura o grupo em 50% (e levanta quem caiu)
+const SHOP_ITEMS = {
+    medkit: { name: 'Kit médico', price: 30, icon: '✚', color: '#6dff8a', desc: 'cura 40% da vida' },
+    shield: { name: 'Escudo', price: 40, icon: '⬡', color: '#3ff6ff', desc: 'absorve 150 de dano' },
+    overclock: { name: 'Overclock', price: 60, icon: '⚡', color: '#ffb347', desc: '+20% de dano neste andar' },
+    battery: { name: 'Bateria', price: 45, icon: '▮', color: '#ffe34a', desc: 'ultimate cheia' },
+    dash: { name: 'Dash extra', price: 50, icon: '»', color: '#ff4dff', desc: '+1 carga de dash neste andar' },
+};
+
+// Pedestais da loja e a máquina da clínica (montados com o andar)
+function setupStations() {
+    const d = district;
+    d.stations = [];
+    for (const r of d.rooms) {
+        if (r.type === 'shop') {
+            const ids = Object.keys(SHOP_ITEMS).sort(() => Math.random() - 0.5).slice(0, 4);
+            ids.forEach((id, i) => d.stations.push({ kind: 'item', id, room: r, x: r.cx + (i - 1.5) * 120, y: r.cy + 30, sold: false }));
+        } else if (r.type === 'clinic') {
+            d.stations.push({ kind: 'clinic', room: r, x: r.cx, y: r.cy, used: false });
+        }
+    }
+}
+
+// Botão de golpe perto de um pedestal ou da clínica: compra/usa e não solta o golpe. Devolve true se usou o botão.
+function districtInteract(f) {
+    const d = district;
+    if (!d || !d.stations || d.phase === 'fight' || !alive(f)) return false;
+    const st = d.stations.filter(s => !s.sold && !s.used && Math.hypot(s.x - f.x, s.y - f.y) < STATION_REACH)
+        .sort((a, b) => Math.hypot(a.x - f.x, a.y - f.y) - Math.hypot(b.x - f.x, b.y - f.y))[0];
+    if (!st) return false;
+    if (st.kind === 'clinic') {
+        st.used = true;
+        const players = fighters.filter(p => !p.isMob);
+        players.forEach((p, i) => {
+            if (p.isDead) revivePlayer(p, f.x + (i % 2 ? 40 : -40), f.y + 30);
+            p.heal(p.maxHealth * CLINIC_HEAL, null);
+        });
+        sfx.play('heal');
+        floatingTexts.push(new FloatingText(st.x, st.y - 70, 'CLÍNICA: +50%', '#6dff8a'));
+        return true;
+    }
+    const item = SHOP_ITEMS[st.id];
+    if (d.credits < item.price) {
+        floatingTexts.push(new FloatingText(st.x, st.y - 60, 'SEM CRÉDITOS', '#ff3b6b'));
+        sfx.play('block');
+        return true;
+    }
+    d.credits -= item.price;
+    st.sold = true;
+    applyShopItem(f, st.id);
+    sfx.play('heal');
+    floatingTexts.push(new FloatingText(f.x, f.y - f.height - 18, item.name.toUpperCase(), item.color));
+    return true;
+}
+
+function applyShopItem(f, id) {
+    if (id === 'medkit') f.heal(f.maxHealth * 0.4, null);
+    else if (id === 'shield') f.districtShield = (f.districtShield || 0) + 150;
+    else if (id === 'overclock') f.districtDamage = 1.2;
+    else if (id === 'battery') f.energy = f.maxEnergy;
+    else if (id === 'dash') { f.dashMax = DASH_CHARGES + 1; f.dashCharges = f.dashMax; }
+}
+
+// Efeitos da loja nos danos: o Overclock aumenta o dano de quem comprou; o Escudo absorve antes da vida
+const fighterTakeDamageBase = Fighter.prototype.takeDamage;
+Fighter.prototype.takeDamage = function (damage, effect = {}, attacker = null) {
+    if (attacker && attacker.districtDamage) damage *= attacker.districtDamage;
+    return fighterTakeDamageBase.call(this, damage, effect, attacker);
+};
+const fighterLoseHealthBase = Fighter.prototype.loseHealth;
+Fighter.prototype.loseHealth = function (amount, attacker) {
+    if (this.districtShield > 0 && amount > 0) {
+        const absorbed = Math.min(this.districtShield, amount);
+        this.districtShield -= absorbed;
+        amount -= absorbed;
+        if (this.districtShield <= 0) floatingTexts.push(new FloatingText(this.x, this.y - this.height - 16, 'ESCUDO QUEBROU', '#3ff6ff'));
+        if (amount <= 0) return;
+    }
+    return fighterLoseHealthBase.call(this, amount, attacker);
+};
+
+// Tecla de golpe de cada jogador (para o aviso da loja)
+function interactKey(f) {
+    if (f.onPhone) return 'SOCO';
+    if (f.gamepadIndex !== null) return '□';
+    const key = f.keymap && f.keymap.punch && f.keymap.punch[0];
+    return key ? key.toUpperCase() : 'J';
+}
+
+// --- Créditos ---
+function dropChips(mob) {
+    const d = district;
+    const value = CHIP_VALUE[mob.characterType] || 1;
+    for (let i = 0; i < value; i++) {
+        const a = Math.random() * Math.PI * 2;
+        d.chips.push({ x: mob.x, y: mob.y, vx: Math.cos(a) * 2.5, vy: Math.sin(a) * 1.5, life: CHIP_LIFE, hop: 0 });
+    }
+}
+
+function updateChips() {
+    const d = district;
+    for (const c of d.chips) {
+        c.life--;
+        c.hop++;
+        c.x += c.vx; c.y += c.vy;
+        c.vx *= 0.88; c.vy *= 0.88;
+        let near = null, nearD = Infinity;
+        for (const f of fighters) {
+            if (f.isMob || !alive(f)) continue;
+            const dd = Math.hypot(f.x - c.x, f.y - c.y);
+            if (dd < nearD) { near = f; nearD = dd; }
+        }
+        if (!near) continue;
+        if (nearD < 22) { d.credits++; c.life = 0; d.chipSound = (d.chipSound || 0) + 1; }
+        else if (nearD < CHIP_MAGNET) {
+            const k = Math.min(1, 8 / nearD);
+            c.x += (near.x - c.x) * k;
+            c.y += (near.y - c.y) * k;
+        }
+    }
+    d.chips = d.chips.filter(c => c.life > 0);
+    // Um tilintar por vez (pegar 10 chips juntos não vira 10 sons)
+    if (d.chipSound && d.steps % 6 === 0) { sfx.play('menu_move'); d.chipSound = 0; }
+}
+
+function drawChip(c) {
+    if (c.life < 120 && Math.floor(c.life / 6) % 2 === 0) return;
+    const lift = c.hop < 14 ? Math.sin((c.hop / 14) * Math.PI) * 12 : 2 + Math.sin(c.hop * 0.12) * 1.5;
+    const x = c.x, y = c.y - 6 - lift;
+    ctx.fillStyle = '#7a5a10';
+    ctx.fillRect(x - 4, y - 3, 8, 7);
+    ctx.fillStyle = '#ffd23f';
+    ctx.fillRect(x - 3, y - 3, 6, 5);
+    ctx.fillStyle = '#fff6c8';
+    ctx.fillRect(x - 2, y - 2, 2, 2);
+}
+
+// --- Desenho da loja e da clínica ---
+function drawStations() {
+    const d = district;
+    d.prompts = []; // avisos de compra: desenhados por cima de todos (drawDistrictOverlay)
+    if (!d.stations) return;
+    const t = d.steps;
+    const players = fighters.filter(f => !f.isMob && alive(f));
+    // Letreiro da loja
+    for (const r of d.rooms) {
+        if (r.type !== 'shop') continue;
+        const sx = r.cx, sy = r.y0 + 60;
+        ctx.save();
+        ctx.fillStyle = '#0c0818';
+        ctx.fillRect(sx - 230, sy - 26, 460, 52);
+        ctx.strokeStyle = `rgba(255, 210, 63, ${0.6 + 0.3 * Math.sin(t * 0.1)})`;
+        ctx.lineWidth = 3;
+        ctx.strokeRect(sx - 230, sy - 26, 460, 52);
+        ctx.font = 'bold 26px Orbitron, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#ffd23f';
+        ctx.fillText('LOJA DO DISTRITO', sx, sy + 1);
+        ctx.restore();
+    }
+    for (const s of d.stations) {
+        const near = players.filter(f => Math.hypot(f.x - s.x, f.y - s.y) < STATION_REACH + 30)
+            .sort((a, b) => Math.hypot(a.x - s.x, a.y - s.y) - Math.hypot(b.x - s.x, b.y - s.y))[0];
+        ctx.save();
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        if (s.kind === 'item') {
+            const item = SHOP_ITEMS[s.id];
+            // pedestal
+            ctx.fillStyle = 'rgba(5, 0, 15, 0.5)';
+            ctx.beginPath(); ctx.ellipse(s.x, s.y, 30, 10, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#231a3a';
+            ctx.fillRect(s.x - 24, s.y - 26, 48, 26);
+            ctx.fillStyle = '#3a2e58';
+            ctx.fillRect(s.x - 24, s.y - 26, 48, 6);
+            if (!s.sold) {
+                const bob = Math.sin(t * 0.08 + s.x) * 3;
+                const glow = ctx.createRadialGradient(s.x, s.y - 50 + bob, 2, s.x, s.y - 50 + bob, 28);
+                glow.addColorStop(0, hexAlpha(item.color, 0.5));
+                glow.addColorStop(1, hexAlpha(item.color, 0));
+                ctx.fillStyle = glow;
+                ctx.fillRect(s.x - 28, s.y - 78 + bob, 56, 56);
+                ctx.font = 'bold 26px sans-serif';
+                ctx.fillStyle = item.color;
+                ctx.fillText(item.icon, s.x, s.y - 50 + bob);
+                ctx.font = 'bold 13px Orbitron, sans-serif';
+                ctx.fillStyle = d.credits >= item.price ? '#ffd23f' : '#ff6b8a';
+                ctx.fillText(`${item.price}¢`, s.x, s.y - 13);
+            } else {
+                ctx.font = 'bold 11px Orbitron, sans-serif';
+                ctx.fillStyle = '#6a6a8a';
+                ctx.fillText('VENDIDO', s.x, s.y - 13);
+            }
+            if (near && !s.sold) d.prompts.push([s.x, s.y - 112, `${interactKey(near)} ▸ ${item.name} · ${item.price}¢`, item.desc]);
+        } else {
+            // máquina de cura: cápsula de vidro com uma cruz que pulsa
+            const pulse = s.used ? 0 : 0.5 + 0.5 * Math.sin(t * 0.12);
+            ctx.fillStyle = 'rgba(5, 0, 15, 0.5)';
+            ctx.beginPath(); ctx.ellipse(s.x, s.y, 36, 12, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#1c2a2a';
+            ctx.fillRect(s.x - 30, s.y - 14, 60, 14);
+            ctx.fillStyle = s.used ? 'rgba(80, 90, 100, 0.5)' : `rgba(109, 255, 138, ${0.25 + 0.25 * pulse})`;
+            ctx.fillRect(s.x - 22, s.y - 78, 44, 64);
+            ctx.strokeStyle = s.used ? '#4a5560' : '#6dff8a';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(s.x - 22, s.y - 78, 44, 64);
+            ctx.fillStyle = s.used ? '#4a5560' : '#eafff0';
+            ctx.fillRect(s.x - 3, s.y - 58, 6, 22);
+            ctx.fillRect(s.x - 11, s.y - 50, 22, 6);
+            if (near && !s.used) d.prompts.push([s.x, s.y - 112, `${interactKey(near)} ▸ Clínica`, 'cura o grupo em 50% e levanta quem caiu']);
+            if (s.used) {
+                ctx.font = 'bold 11px Orbitron, sans-serif';
+                ctx.fillStyle = '#6a6a8a';
+                ctx.fillText('USADA', s.x, s.y + 16);
+            }
+        }
+        ctx.restore();
+    }
+}
+
+// Aviso em cima do pedestal/máquina: a tecla e o que faz
+function drawPrompt(x, y, title, desc) {
+    ctx.save();
+    ctx.font = 'bold 13px Orbitron, sans-serif';
+    const w = Math.max(ctx.measureText(title).width, desc.length * 6.2) + 20;
+    ctx.fillStyle = 'rgba(8, 6, 20, 0.88)';
+    ctx.fillRect(x - w / 2, y - 18, w, 38);
+    ctx.strokeStyle = '#ffd23f';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x - w / 2, y - 18, w, 38);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(title, x, y - 6);
+    ctx.font = '11px sans-serif';
+    ctx.fillStyle = '#c8c8d8';
+    ctx.fillText(desc, x, y + 10);
     ctx.restore();
 }
