@@ -27,6 +27,7 @@ function enemiesOf(fighter) {
 }
 
 function nearestEnemy(fighter) {
+    if (match.district && fighter.isPlayer) return districtTarget(fighter); // Distrito Zero: prioridade para quem está à frente
     let best = null, bestDistance = Infinity;
     for (const enemy of enemiesOf(fighter)) {
         if (isHiddenFrom(enemy, fighter)) continue; // escondido no arbusto

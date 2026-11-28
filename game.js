@@ -83,6 +83,7 @@ function step() {
     }
     updateVexAfterMove();
     updateTessa(); // avanços do Ziguezague e o tempo dos fios da Tessa
+    if (match.district) updateDistrict(); // dash, ondas, portas e troca de sala (distrito.js)
 
     resolveCollisions();
 
@@ -190,6 +191,7 @@ function draw() {
     ctx.imageSmoothingEnabled = false;
     drawArenaFloor();
     drawMapGround();
+    if (match.district) drawDistrictGround(); // portas e avisos de onde os inimigos vão nascer
     drawBossGround(); // buraco e rachaduras do Cérbero
 
     // Áreas de cura, avisos de explosão e bolas no chão ficam por baixo de tudo
@@ -245,6 +247,7 @@ function draw() {
     floatingTexts.forEach(t => t.draw());
     drawMapOverlay();
     drawCronodrive();
+    if (match.district) drawDistrictOverlay(); // cargas de dash e o escurecer entre as salas
     announcer.draw();
     if (courtSession) drawCourt(courtSession);
     drawBossIntroOverlay();
@@ -269,6 +272,7 @@ function drawLightningChain(attacker, defender) {
 function createFighters() {
     if (match.training) { createTrainingFighters(); return; }
     if (match.boss) { createBossFighters(); return; }
+    if (match.district) { createDistrictFighters(); return; } // Distrito Zero: só os humanos (distrito.js)
     const teamSize = teamSizeOf(match.mode);
     const pool = CHARACTERS.filter(c => !match.picks.includes(c.id)).sort(() => Math.random() - 0.5);
     const byId = id => CHARACTERS.find(c => c.id === id);
@@ -405,6 +409,7 @@ async function startGame() {
         gameState = 'FIGHT';
         if (match.boss) startBossIntro(); // o locutor chama a luta quando a abertura acaba
         else announcer.onStart();
+        if (match.district) startDistrict(); // primeira sala e as ondas (distrito.js)
         rigWarm(fighters); // monta os quadros de passada e golpe aos poucos (rig.js)
         lastFrameTime = null;
         timeAccumulator = 0;
@@ -432,6 +437,7 @@ function stopMatch() {
     cronoDrive = null;
     vexTrail = [];
     tessaSeams = [];
+    resetDistrict();
     resetBossMode();
     shadowSoldiers = [];
     walls = [];

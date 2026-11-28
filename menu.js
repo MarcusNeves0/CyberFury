@@ -20,16 +20,19 @@ function showHubPage(page) {
     if (typeof setPadFocus === 'function') setPadFocus(null); // o controle começa do primeiro item da página nova
 }
 
-const CATEGORY_TITLES = { solo: '🥊 SOLO', multi: '🎮 MULTIPLAYER', boss: '👹 BOSS BATTLE' };
+const CATEGORY_TITLES = { solo: '🥊 SOLO', multi: '🎮 MULTIPLAYER', boss: '👹 BOSS BATTLE', district: '🏙️ DISTRITO ZERO' };
+// Modos em que todos os humanos lutam juntos no mesmo time (sem escolha de time nem de modo)
+const coopMode = () => match.boss || match.district;
 const VERSUS_MODES = ['1v1', '2v2', '3v3'];
 
 // Entrou num caminho: arruma o modo e o número de jogadores para valerem nele
 function chooseCategory(category) {
     match.category = category;
     match.boss = category === 'boss';
-    if (match.boss) {
+    match.district = category === 'district';
+    if (coopMode()) {
         match.training = false;
-        match.mode = '3v3'; // por dentro o chefão usa a arena grande
+        match.mode = '3v3'; // por dentro o chefão e o Distrito Zero usam a arena grande
     } else {
         if (!VERSUS_MODES.includes(match.mode)) match.mode = '1v1';
         if (category === 'multi') match.training = false;
@@ -141,20 +144,20 @@ function menuBack() {
 // Jogadores humanos desta partida (P1, P2... até o número escolhido no HUB)
 const activePlayers = () => PLAYER_IDS.slice(0, match.humans);
 const minHumans = () => (match.category === 'multi' ? 2 : 1);
-const maxHumans = () => (match.category === 'solo' || match.training ? 1 : match.boss ? BOSS_MAX_HUMANS : teamSizeOf(match.mode) * 2);
+const maxHumans = () => (match.category === 'solo' || match.training ? 1 : coopMode() ? BOSS_MAX_HUMANS : teamSizeOf(match.mode) * 2);
 // Celular como controle: só no multiplayer (e no Boss Battle com mais de um jogador)
-const phonesInMenu = () => match.category === 'multi' || (match.boss && match.humans > 1);
+const phonesInMenu = () => match.category === 'multi' || (coopMode() && match.humans > 1);
 // Celular novo só entra com o submenu desse caminho aberto (o código da sala só aparece ali)
 const phonesCanJoin = () => gameState === 'MENU' && hubPage === 'setup' && phonesInMenu();
 // Sozinho, o jogador fica sempre no time ciano; com mais gente, cada um escolhe o time
-const teamOf = player => match.humans === 1 || match.boss ? 0 : match.inputs[player].team;
+const teamOf = player => match.humans === 1 || coopMode() ? 0 : match.inputs[player].team;
 const waitingForGamepad = () => activePlayers().some(p => match.inputs[p].type === 'gamepad' && match.inputs[p].index === null);
 const waitingForPhone = () => activePlayers().some(p => match.inputs[p].type === 'phone' && match.inputs[p].index === null);
 
 // O que impede de começar (time com mais humanos que vagas, teclado lotado, controle sem conectar)
 function hubProblem() {
     const players = activePlayers();
-    for (const team of match.boss ? [] : [0, 1]) {
+    for (const team of coopMode() ? [] : [0, 1]) {
         if (players.filter(p => teamOf(p) === team).length > teamSizeOf(match.mode)) return `${TEAM_NAMES[team]} LOTADO`;
     }
     if (players.filter(p => match.inputs[p].type === 'keyboard').length > MAX_KEYBOARD_PLAYERS) return 'NO MÁXIMO 2 NO TECLADO';
@@ -206,17 +209,17 @@ function renderInputStatus() {
 
     // Só o que vale para o caminho escolhido
     document.getElementById('hub-setup-title').innerText = CATEGORY_TITLES[category] || '';
-    document.getElementById('mode-section').classList.toggle('hidden', match.boss);
+    document.getElementById('mode-section').classList.toggle('hidden', coopMode());
     document.querySelector('#mode-options [data-mode="treino"]').classList.toggle('hidden', category !== 'solo');
     document.getElementById('humans-section').classList.toggle('hidden', category === 'solo');
-    document.getElementById('inputs-title').innerText = category === 'solo' ? 'Controle' : match.boss ? 'Controles' : 'Controles e times';
+    document.getElementById('inputs-title').innerText = category === 'solo' ? 'Controle' : coopMode() ? 'Controles' : 'Controles e times';
     document.getElementById('phone-room').classList.toggle('hidden', !phonesOk);
     document.querySelectorAll('#humans-options .hub-option').forEach(button => {
         const n = Number(button.dataset.humans);
         button.classList.toggle('hidden', n < minHumans() || n > maxHumans());
         button.classList.toggle('selected', n === match.humans);
         const desc = button.querySelector('.hub-option-desc');
-        if (n === 1) desc.innerText = match.boss ? 'Você + IA' : 'jogador';
+        if (n === 1) desc.innerText = match.boss ? 'Você + IA' : match.district ? 'sozinho' : 'jogador';
     });
     for (const player of PLAYER_IDS) {
         const input = match.inputs[player];
@@ -225,7 +228,7 @@ function renderInputStatus() {
         const color = TEAM_COLORS[teamOf(player)];
         row.querySelector('.input-label').style.color = color;
         const toggle = row.querySelector('.team-toggle');
-        toggle.classList.toggle('hidden', match.humans === 1 || match.boss);
+        toggle.classList.toggle('hidden', match.humans === 1 || coopMode());
         toggle.innerText = teamOf(player) === 0 ? 'Time Ciano' : 'Time Rosa';
         toggle.style.setProperty('--team-color', color);
         row.querySelector('[data-input="phone"]').classList.toggle('hidden', !phonesOk);
@@ -261,6 +264,7 @@ function openSelection() {
     const step = match.picks.length + 1;
     selectionTitle.innerText = match.training ? 'TREINO — escolha quem testar'
         : match.boss ? (humans === 1 ? 'BOSS BATTLE — quem enfrenta o chefe?' : `BOSS BATTLE — vez do JOGADOR ${step}`)
+        : match.district ? (humans === 1 ? 'DISTRITO ZERO — quem entra no distrito?' : `DISTRITO ZERO — vez do JOGADOR ${step}`)
         : humans === 1 ? `${match.mode.toUpperCase()} contra a IA`
         : `${match.mode.toUpperCase()} — vez do JOGADOR ${step}`;
     selectionTitle.style.color = humans === 1 ? '' : TEAM_COLORS[teamOf(activePlayers()[step - 1])];
@@ -373,6 +377,7 @@ function openStage() {
 // Cabeçalho da seleção: o caminho/modo da partida e quem os jogadores anteriores já pegaram
 function modeChip() {
     if (match.boss) return { icon: '👹', name: 'BOSS BATTLE', color: '#ff3b3b' };
+    if (match.district) return { icon: '🏙️', name: 'DISTRITO ZERO', color: '#ffb347' };
     if (match.training) return { icon: '🎯', name: 'TREINO', color: '#ffd23f' };
     const multi = match.category === 'multi';
     return { icon: multi ? '🎮' : '🥊', name: `${multi ? 'MULTIPLAYER' : 'SOLO'} · ${match.mode.toUpperCase()}`, color: multi ? '#ff4dff' : '#3ff6ff' };
@@ -562,7 +567,8 @@ function setupSelectionScreen() {
             if (match.picks.length < match.humans) {
                 openSelection(); // vez do próximo jogador
             } else {
-                openStage(); // todos escolheram: agora a arena
+                if (match.district) startGame(); // Distrito Zero: as salas já são da Neon City
+                else openStage(); // todos escolheram: agora a arena
             }
         });
         card.addEventListener('mouseenter', () => showPreview(card));
@@ -579,14 +585,14 @@ function renderControls() {
         <p><strong>Soco:</strong> ${keyName(map.punch)}</p>
         <p><strong>Soco Forte:</strong> segurar ${keyName(map.punch)}</p>
         <p><strong>Especial:</strong> ${keyName(map.special)}</p>
-        <p><strong>Defesa:</strong> segurar ${keyName(map.defend)}</p>`;
+        ${match.district ? `<p><strong>Dash:</strong> ${keyName(map.defend)} (na direção em que você anda)</p>` : `<p><strong>Defesa:</strong> segurar ${keyName(map.defend)}</p>`}`;
     const padList = `
         <p><strong>Andar:</strong> analógico esquerdo ou direcional</p>
         <p><strong>Soco:</strong> □ (X no Xbox)</p>
         <p><strong>Soco Forte:</strong> segurar □</p>
         <p><strong>Especial:</strong> △ ou R1 (Y ou RB no Xbox)</p>
-        <p><strong>Defesa:</strong> segurar ◯ ou L1 (B ou LB no Xbox)</p>`;
-    const phoneList = '<p><strong>Celular:</strong> analógico à esquerda; SOCO (segure = forte), ULT e DEFESA à direita</p>';
+        ${match.district ? '<p><strong>Dash:</strong> ◯ ou L1 (B ou LB no Xbox)</p>' : '<p><strong>Defesa:</strong> segurar ◯ ou L1 (B ou LB no Xbox)</p>'}`;
+    const phoneList = `<p><strong>Celular:</strong> analógico à esquerda; SOCO (segure = forte), ULT e DEFESA${match.district ? ' (aqui é o dash)' : ''} à direita</p>`;
     const controlsFor = player => ({ gamepad: padList, phone: phoneList }[match.inputs[player].type] || list(keymapFor(player)));
     const hint = '<p class="controls-hint">A mira é automática: golpes e especiais vão no inimigo mais próximo.</p>';
     // Vários humanos: uma coluna por jogador, na cor do time
@@ -604,7 +610,7 @@ function renderControlsPanel() {
     const row = (action, key) => `<div class="panel-row"><span>${action}</span><span class="panel-key">${key}</span></div>`;
 
     const padRows = row('Andar', 'Analógico / Direcional') + row('Soco', '□') + row('Soco forte', 'Segurar □') +
-        row('Especial', '△ ou R1') + row('Defesa', 'Segurar ◯ ou L1') + row('Menus', '✕ confirma, ◯ volta');
+        row('Especial', '△ ou R1') + (match.district ? row('Dash', '◯ ou L1') : row('Defesa', 'Segurar ◯ ou L1')) + row('Menus', '✕ confirma, ◯ volta');
     // Com mais de dois jogadores, quem joga no controle aparece numa linha só e os botões vêm uma vez no fim
     const compact = match.humans > 2;
     const blocks = activePlayers().map((player, i) => {
@@ -623,7 +629,7 @@ function renderControlsPanel() {
             const walk = map === KEYMAPS.solo ? 'WASD ou setas' : map === KEYMAPS.left ? 'WASD' : 'Setas';
             rows = row('Andar', walk) +
                 row('Soco', keys(map.punch)) + row('Soco forte', `Segurar ${keys(map.punch)}`) +
-                row('Especial', keys(map.special)) + row('Defesa', `Segurar ${keys(map.defend)}`);
+                row('Especial', keys(map.special)) + (match.district ? row('Dash', keys(map.defend)) : row('Defesa', `Segurar ${keys(map.defend)}`));
         }
         return `<div class="panel-player"><h4 style="color: ${TEAM_COLORS[teamOf(player)]}">${title} <span class="panel-device">${device}</span></h4>${rows}</div>`;
     });

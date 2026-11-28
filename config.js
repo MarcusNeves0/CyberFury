@@ -35,6 +35,7 @@ const match = {
     category: 'solo', // caminho escolhido na tela inicial: 'solo', 'multi' ou 'boss'
     mode: '1v1', humans: 1, map: 'random', picks: [], training: false,
     boss: false, // modo Chefão (boss.js): por dentro usa a arena grande, todos os humanos no time ciano
+    district: false, // Distrito Zero (distrito.js): salas com ondas de inimigos, todos os humanos no time ciano
     bossId: 'cerbero', // 'cerbero', 'matriarca' ou 'random'
     // Padrão: P1 e P2 no teclado, os outros no controle; times alternados (P1 ciano, P2 rosa, P3 ciano...)
     inputs: Object.fromEntries(PLAYER_IDS.map((p, i) => [p, { type: i < MAX_KEYBOARD_PLAYERS ? 'keyboard' : 'gamepad', index: null, name: '', team: i % 2 }])),
@@ -312,6 +313,7 @@ const PROJECTILE_FX = {
     turret_shot: { id: 'hit-spark', palette: 'metal', scale: 1.2 },
     pistol_shot: { id: 'hit-spark', palette: 'neon', scale: 1.5 },
     football: { id: 'cartoon-pow', scale: 1 },
+    robot_shot: { id: 'hit-spark', palette: 'blood', scale: 1.2 }, // Mini-Robô do Distrito Zero
 };
 const MUZZLE_FX = {
     roxy: { palette: 'neon', scale: 1.5 }, mamba: { palette: 'poison', scale: 1.5 },
@@ -324,6 +326,7 @@ const PROJECTILE_TRAIL = {
     turret_shot: { id: 'laser-bolt', palette: 'cyber', length: 22, scale: 1.3 },
     sina_bullet: { id: 'bullet-tracer', palette: 'gold', scale: 1 },
     nail: { id: 'nail-shot', scale: 1.6 },
+    robot_shot: { id: 'laser-bolt', palette: 'blood', length: 20, scale: 1.2 },
 };
 // Mamba: veneno com caveiras (caveiras rodando na ultimate, caveira em quem é envenenado)
 const POISON_SKULL_PALETTE = ['#020a04', '#05200c', '#0a3c16', '#106624', '#1a9a34', '#3cd650', '#a4ffa8', '#e8ffe8'];

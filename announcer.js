@@ -112,7 +112,7 @@ const announcer = {
     },
 
     onKO(fighter, killer) {
-        if (match.training || fighter.isPylon) return; // torre da Matriarca caindo não é abate
+        if (match.training || match.district || fighter.isPylon) return; // torre da Matriarca não é abate; no Distrito Zero, as chamadas são as das salas
         const enemy = killer && killer.team !== fighter.team ? killer : null;
         if (!this.firstBlood) {
             this.firstBlood = true;

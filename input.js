@@ -11,6 +11,7 @@ function handleKeyDown(f, action) {
             f.keys[action] = true;
             return;
         case 'defend':
+            if (match.district) { districtDash(f); return; } // Distrito Zero: o botão de defesa é o dash
             if (!f.isDefending && !f.isParalyzed && f.defenseResetCooldown <= 0) {
                 f.isPreparingDefense = true;
                 f.defenseActivationTimer = 30; // 0.5s
@@ -40,6 +41,7 @@ function handleKeyUp(f, action) {
             f.keys[action] = false;
             return;
         case 'defend':
+            if (match.district) return;
             f.isPreparingDefense = false;
             if (f.isDefending) {
                 f.defenseResetCooldown = 120; // 2s cooldown

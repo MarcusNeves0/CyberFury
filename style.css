@@ -435,10 +435,10 @@ body {
 
 .home-options {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 18px;
-    width: 90%;
-    max-width: 860px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+    width: 94%;
+    max-width: 1040px;
     margin-top: 18px;
 }
 
@@ -460,6 +460,15 @@ body {
 
 .home-option:nth-child(2) { --home-color: var(--neon-pink); }
 .home-option.home-boss { --home-color: #ff3b3b; }
+.home-option.home-district { --home-color: #ffb347; }
+
+/* Barra do Distrito Zero: sala, onda e inimigos, no alto da arena */
+.training-bar.district-bar {
+    top: 10px;
+    bottom: auto;
+    border-color: #ffb347;
+    color: #ffe2b0;
+}
 
 .home-option:hover {
     transform: translateY(-4px) scale(1.03);
@@ -474,7 +483,7 @@ body {
 }
 
 .home-title {
-    font-size: 1.5rem;
+    font-size: 1.25rem;
     font-weight: 700;
     letter-spacing: 0.12em;
     color: var(--home-color);
@@ -593,6 +602,10 @@ body {
 .stage-picks canvas {
     width: 28px !important;
     height: 28px !important;
+}
+
+@media (max-width: 900px) {
+    .home-options { grid-template-columns: repeat(2, 1fr); }
 }
 
 @media (max-width: 700px) {

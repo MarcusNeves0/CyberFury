@@ -13,9 +13,9 @@ class Projectile {
         this.y = shooter.y + direction.y * (FIGHTER_RADIUS + 6);
         this.vx = direction.x * speed;
         this.vy = direction.y * speed;
-        this.radius = { pumpkin: 22, rocket_punch: 14, tornado: 16, football: 13, fenris_blade: 10, mamba_shot: 7, nail: 6, turret_shot: 6, pistol_shot: 6, web: 9, sina_bullet: 6, shark: 20 }[type] || 12;
+        this.radius = { pumpkin: 22, rocket_punch: 14, tornado: 16, football: 13, fenris_blade: 10, mamba_shot: 7, nail: 6, turret_shot: 6, pistol_shot: 6, web: 9, sina_bullet: 6, shark: 20, robot_shot: 7 }[type] || 12;
         // Duração em passos (com a velocidade, define o alcance dos tiros)
-        this.life = { football: 200, mamba_shot: 34, nail: 30, turret_shot: 34, pistol_shot: 29, web: 30, sina_bullet: 30, shark: 60 }[type] || 150;
+        this.life = { football: 200, mamba_shot: 34, nail: 30, turret_shot: 34, pistol_shot: 29, web: 30, sina_bullet: 30, shark: 60, robot_shot: 70 }[type] || 150;
         if (type === 'shark') this.hits = new Set(); // o tubarão atravessa: cada inimigo leva uma vez
         this.bounces = 0;
         this.isReturning = false;
@@ -144,6 +144,7 @@ class Projectile {
             turret_shot: { color: '#3ff6ff', length: 12, width: 3 },
             pistol_shot: { color: '#ff4fa3', length: 11, width: 3 },
             sina_bullet: { color: '#ffd23f', length: 14, width: 3 },
+            robot_shot: { color: '#ff3b3b', length: 12, width: 3 },
         };
         if (this.type === 'shark') {
             // Tubarão voando: o emoji olha para a esquerda, então espelha quando vai para a direita
@@ -827,7 +828,7 @@ function syncStatusFx(fighter) {
     for (const status of STATUS_FX) {
         // Chefes e torres: o dano do status continua, mas sem o efeito em volta do corpo (criar e desenhar vários
         // ao mesmo tempo engasgava o jogo; as partículas de cada tique de dano já mostram o status)
-        const active = alive(fighter) && status.on(fighter) && !fighter.isBoss && !fighter.isPylon;
+        const active = alive(fighter) && status.on(fighter) && !fighter.isBoss && !fighter.isPylon && !fighter.isMob; // muitos inimigos pegando fogo pesaria
         if (active && !fighter[status.key]) {
             fighter[status.key] = pixelFx.spawn(status.id, {
                 x: fighter.x, y: fighter.y, scale: 1, actor: fxActor(fighter), seed: Math.floor(Math.random() * 1000),

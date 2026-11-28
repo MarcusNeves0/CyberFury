@@ -110,6 +110,7 @@ function knockOut(fighter) {
     fighter.deathTimer = DEATH_DURATION;
     const killer = fighter.lastAttacker;
     if (killer && killer.team !== fighter.team && !fighter.isPylon) killer.stats.kos++;
+    if (fighter.isMob) districtOnKill(fighter, killer); // inimigo do Distrito Zero: carrega a ultimate de quem derrubou
     announcer.onKO(fighter, killer);
     fighter.health = 0;
     fighter.stopChanneling();
@@ -130,13 +131,14 @@ function knockOut(fighter) {
             particles.push(new Particle(fighter.x, fighter.chestY, i % 2 ? '#7a4dff' : '#1a1030', 0, { x: dx / 40 + (Math.random() - 0.5) * 2, y: dy / 40 + (Math.random() - 0.5) * 2 }));
         }
     }
-    sfx.play(fighter.isPylon ? 'glass' : 'ko'); // torre da Matriarca: vidro quebrando (mais leve que o K.O.)
-    for (let i = 0; i < (fighter.isPylon ? 10 : 25); i++) {
+    sfx.play(fighter.isPylon ? 'glass' : fighter.isMob ? 'hit_heavy' : 'ko'); // torre da Matriarca: vidro quebrando; inimigo comum: pancada (mais leve que o K.O.)
+    for (let i = 0; i < (fighter.isPylon || fighter.isMob ? 10 : 25); i++) {
         particles.push(new Particle(fighter.x, fighter.chestY, TEAM_COLORS[fighter.team], 0, { x: (Math.random() - 0.5) * 7, y: (Math.random() - 0.5) * 7 }));
     }
 }
 
 function checkGameOver() {
+    if (match.district) { districtCheckGameOver(); return; } // Distrito Zero: acaba quando todos os jogadores caem
     // Hackeado pela Matriarca ainda conta como do time de origem
     const aliveTeams = new Set(fighters.filter(alive).map(f => f.hackHome !== undefined ? f.hackHome : f.team));
     if (aliveTeams.size > 1) return;
@@ -178,10 +180,11 @@ function checkGameOver() {
 
 // Tabela do fim da luta: dano causado, dano sofrido, cura e abates de cada lutador (⭐ = destaque da partida)
 function showMatchStats() {
+    const list = fighters.filter(f => !f.isMob); // inimigos do Distrito Zero não entram na tabela
     const score = f => f.stats.dealt + f.healedTotal + f.stats.kos * 150;
-    const best = fighters.reduce((a, b) => (score(b) > score(a) ? b : a), fighters[0]);
+    const best = list.reduce((a, b) => (score(b) > score(a) ? b : a), list[0]);
     const n = v => Math.round(v);
-    const rows = [...fighters].sort((a, b) => a.team - b.team).map(f => `
+    const rows = [...list].sort((a, b) => a.team - b.team).map(f => `
         <tr style="color: ${TEAM_COLORS[f.team]}">
             <td class="stats-name">${f === best ? '⭐ ' : ''}${f.name}</td>
             <td>${n(f.stats.dealt)}</td><td>${n(f.stats.taken)}</td><td>${n(f.healedTotal)}</td><td>${f.stats.kos}</td>

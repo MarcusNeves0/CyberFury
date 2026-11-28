@@ -748,6 +748,7 @@ class Fighter {
     // attacker: quem causou o dano (usado pela barra do Zarek e pela maldição)
     takeDamage(damage, effect = {}, attacker = null) {
         if (this.isInsideOpponent || this.isDead) return false; // Zarek dentro do oponente não pode ser atingido
+        if (this.dashInvuln > 0) return true; // Distrito Zero: invencível no começo do dash
 
         // Sentido aranha: às vezes o Weaver percebe o golpe a tempo e desvia sozinho
         if (this.characterType === 'weaver' && !effect.unblockable && this.spiderSenseCooldown <= 0 && Math.random() < SPIDER_SENSE_CHANCE) {
