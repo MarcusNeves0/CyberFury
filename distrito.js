@@ -44,6 +44,7 @@ const ROOM_SIZES = { small: { w: 760, h: 440 }, medium: { w: 900, h: 520 }, larg
 const ROOM_WALL = 22;                 // mureta em volta da sala (desenhada pelo piso)
 const CELL_X = 1060 + 340, CELL_Y = 580 + 300; // casa da grade: cabe a sala grande + passarela
 const FLOOR_MIN_ROOMS = 7, FLOOR_MAX_ROOMS = 10;
+const FLOOR_EXTRA_LINKS = 0.55;       // chance de passagem extra entre duas salas vizinhas
 const FLOOR_MARGIN = 260;             // vazio em volta do andar
 const CORRIDOR_HALF = 74;             // meia largura da passarela
 const CORRIDOR_WALK = CORRIDOR_HALF - FIGHTER_RADIUS - 4; // até onde o centro do lutador vai, de lado
@@ -104,13 +105,6 @@ function generateFloor(count) {
         rooms.push(room);
         links.push([from, room]);
     }
-    // Um ciclo de vez em quando (dois caminhos para a mesma sala)
-    for (const a of rooms) {
-        for (const [dx, dy] of [[1, 0], [0, 1]]) {
-            const b = cells.get(key(a.gx + dx, a.gy + dy));
-            if (b && !links.some(([p, q]) => (p === a && q === b) || (p === b && q === a)) && Math.random() < 0.2) links.push([a, b]);
-        }
-    }
     // Tipos: a final é a mais distante (em passarelas) da inicial; loja e clínica ficam de preferência fora do
     // caminho entre as duas (vale a pena explorar); o resto é de combate
     const neighbors = r => links.filter(([p, q]) => p === r || q === r).map(([p, q]) => (p === r ? q : p));
@@ -129,10 +123,23 @@ function generateFloor(count) {
     const mainPath = new Set([final]);
     for (let r = final; parent.has(r); r = parent.get(r)) mainPath.add(parent.get(r));
     for (const r of rooms) r.type = r === start ? 'start' : r === final ? 'final' : 'combat';
-    const spare = rooms.filter(r => r.type === 'combat').sort((a, b) => (mainPath.has(a) - mainPath.has(b)) || (Math.random() - 0.5));
+    // Loja e clínica: de preferência pontas (uma entrada só) fora do caminho principal
+    const degree = r => neighbors(r).length;
+    const spare = rooms.filter(r => r.type === 'combat')
+        .sort((a, b) => (degree(a) === 1 ? 0 : 1) - (degree(b) === 1 ? 0 : 1) || (mainPath.has(a) - mainPath.has(b)) || (Math.random() - 0.5));
     for (const special of ['shop', 'clinic']) {
         const room = spare.shift();
         if (room && rooms.filter(r => r.type === 'combat').length > 2) room.type = special;
+    }
+    // Passagens extras entre salas vizinhas (55%): o andar ganha voltas e atalhos. A final, a loja e a clínica
+    // ficam com uma entrada só (o fim do caminho e os desvios que valem procurar).
+    const deadEnd = r => r.type === 'final' || r.type === 'shop' || r.type === 'clinic';
+    for (const a of rooms) {
+        for (const [dx, dy] of [[1, 0], [0, 1]]) {
+            const b = cells.get(key(a.gx + dx, a.gy + dy));
+            if (!b || deadEnd(a) || deadEnd(b)) continue;
+            if (!links.some(([p, q]) => (p === a && q === b) || (p === b && q === a)) && Math.random() < FLOOR_EXTRA_LINKS) links.push([a, b]);
+        }
     }
     // Tamanho e estilo de cada sala, e o retângulo no mundo (centrado na casa da grade)
     for (const r of rooms) {
