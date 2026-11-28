@@ -541,6 +541,12 @@ class DistrictEnemy extends Fighter {
         this.mobState = 'recover';
         this.mobTimer = 16;
         this.mobCooldown = this.type.cooldown * (0.85 + Math.random() * 0.3);
+        // Quem dá bote (gato capanga) pula para a frente junto com o golpe
+        if (this.type.lunge && alive(target)) {
+            const ld = directionTo(this, target);
+            this.kbx += ld.x * this.type.lunge;
+            this.kby += ld.y * this.type.lunge;
+        }
         if (this.type.reach) {
             // Mordida/tapa: acerta se o jogador ainda estiver no alcance (dá para escapar na preparação)
             if (alive(target) && distance(this, target) <= this.type.reach + this.radius + target.radius + 8) {

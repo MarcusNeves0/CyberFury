@@ -87,7 +87,7 @@ function resetDistrict() {
 // --- Geração do andar ---
 // Cresce a partir da sala inicial, sempre ligando a sala nova a uma vizinha que já existe (árvore), e às vezes
 // fecha um ciclo. A sala final é a mais distante (em passarelas) da inicial.
-function generateFloor(count, floorN = 1) {
+function generateFloor(count, floorN = 1, worldId = 'neon') {
     const key = (x, y) => `${x},${y}`;
     const start = { gx: Math.floor(Math.random() * FLOOR_COLS), gy: Math.floor(Math.random() * FLOOR_ROWS) };
     const cells = new Map([[key(start.gx, start.gy), start]]);
@@ -156,7 +156,8 @@ function generateFloor(count, floorN = 1) {
             : [ROOM_SIZES.small, ROOM_SIZES.medium, ROOM_SIZES.large][Math.floor(Math.random() * 3)];
         r.w = size.w;
         r.h = size.h;
-        r.style = Math.random() < 0.5 ? 'plaza' : 'rooftop';
+        const styles = DISTRICT_WORLDS[worldId].styles;
+        r.style = styles[Math.floor(Math.random() * styles.length)];
         const ccx = FLOOR_MARGIN + r.gx * CELL_X + CELL_X / 2, ccy = FLOOR_MARGIN + r.gy * CELL_Y + CELL_Y / 2;
         r.x0 = ccx - r.w / 2;
         r.y0 = ccy - r.h / 2;
@@ -188,12 +189,12 @@ function generateFloor(count, floorN = 1) {
 // --- Salas montadas na hora, no tema da Neon City ---
 // Cada sala sorteia um piso (Praça ou Telhado), as peças desse piso e um padrão de arrumação. As peças nunca
 // tampam a boca das passarelas nem o caminho entre elas e o meio da sala (dá sempre para atravessar).
-const NEON_PIECES = { plaza: ['tree', 'box', 'box'], rooftop: ['watertank', 'ac', 'antenna'] };
+// (as peças de cada estilo de sala ficam em mundos.js: ROOM_PIECES)
 const ROOM_PATTERNS = ['scatter', 'ring', 'lanes', 'islands', 'mirror'];
 
 function furnishRoom(room) {
     if (room.type !== 'combat' && room.type !== 'final' && room.type !== 'elite') return [];
-    const pieces = NEON_PIECES[room.style];
+    const pieces = ROOM_PIECES[room.style];
     const pick = () => pieces[Math.floor(Math.random() * pieces.length)];
     const { x0, y0, w, h, cx, cy } = room;
     const at = (fx, fy) => ({ x: x0 + fx * w, y: y0 + fy * h });
@@ -257,7 +258,11 @@ function startFloor(n) {
     const d = district;
     d.floor = n;
     const count = Math.min(FLOOR_MAX_ROOMS, FLOOR_MIN_ROOMS - 1 + n); // 7 salas no andar 1, uma a mais por andar
-    Object.assign(d, generateFloor(count, n));
+    // Mundo do andar: o 1 é a Neon City; depois, sorteado (sem repetir o anterior)
+    const pool = DISTRICT_WORLD_POOL.filter(w => w !== d.world);
+    d.world = n === 1 ? 'neon' : pool[Math.floor(Math.random() * pool.length)];
+    d.voidPattern = null;
+    Object.assign(d, generateFloor(count, n, d.world));
     d.walkable = null; // área andável do andar novo (montada no primeiro uso)
     // O que o setupArena faria, mas para o andar inteiro
     mapId = 'plaza';
@@ -284,6 +289,11 @@ function startFloor(n) {
     d.chips = [];
     d.blasts = [];
     d.toxic = [];
+    d.eggs = [];
+    d.yarns = [];
+    d.meowRings = [];
+    // Mundo das Teias: teias no chão das salas de luta (quem pisa fica lento)
+    d.webs = d.world === 'web' ? d.rooms.filter(r => r.type !== 'start' && r.type !== 'shop' && r.type !== 'clinic').flatMap(makeRoomWebs) : [];
     d.elite = null;
     removeEliteBar();
     d.groups = [];
@@ -304,7 +314,7 @@ function startFloor(n) {
     });
     bringTurrets(d.start);
     d.cam = null; // a câmera pula direto para o grupo
-    announcer.call(`FLOOR ${n}`, { color: '#3ff6ff', priority: 2, sub: 'DISTRITO ZERO' });
+    announcer.call(`FLOOR ${n}`, { color: '#3ff6ff', priority: 2, sub: DISTRICT_WORLDS[d.world].name });
 }
 
 // A arena (onde as habilidades, os tiros e o locutor se baseiam) é sempre a sala atual
@@ -330,6 +340,8 @@ function updateDistrict() {
     updateCapsules();
     updateChips();
     updateEliteHazards();
+    updateBossHazards();
+    updateWebPatches(d.webs);
     if (d.steps % 3 === 0) updateEliteBar();
     // Inimigos que já terminaram de cair saem da lista
     if (d.steps % 30 === 0) fighters = fighters.filter(f => !(f.isMob && f.isDead && f.deathTimer <= 0));
@@ -361,6 +373,7 @@ function updateDistrict() {
         // Avisos no chão viram inimigos
         for (const s of d.spawns) {
             if (--s.t > 0) continue;
+            if (s.boss) { spawnBoss(s); continue; }
             if (s.elite) { spawnElite(s); continue; }
             fighters.push(new DistrictEnemy(s.kind, s.x, s.y, d.scale));
             for (let i = 0; i < 6; i++) particles.push(new Particle(s.x + (Math.random() - 0.5) * 24, s.y - 4, '#ff3b6b', 0, { x: (Math.random() - 0.5) * 2, y: -1 - Math.random() * 2 }));
@@ -405,6 +418,12 @@ function lockRoom(room, entrant) {
     d.groups = [];
     d.delay = ROOM_INTRO;
     sfx.play('defense_break');
+    const bossKind = DISTRICT_WORLDS[d.world].boss;
+    if (final && bossKind) {
+        startBossFight(room, bossKind);
+        announcer.call('BOSS!', { color: '#ff3b6b', priority: 3, sub: ELITE_TYPES[bossKind].name.toUpperCase() });
+        return;
+    }
     if (room.type === 'elite') {
         startEliteFight(room, humans);
         announcer.call('ELITE!', { color: '#ffb347', priority: 3, sub: ELITE_TYPES[ELITE_BY_STYLE[room.style] || 'abomination'].name.toUpperCase() });
@@ -466,7 +485,7 @@ function spawnWave() {
     d.groups = [];
     while (left > 0) {
         const size = Math.min(left, WAVE_GROUP_MIN + Math.floor(Math.random() * (WAVE_GROUP_MAX - WAVE_GROUP_MIN + 1)));
-        d.groups.push(Array.from({ length: size }, () => (Math.random() < d.robotShare ? 'minirobot' : 'zombie')));
+        d.groups.push(Array.from({ length: size }, pickEnemyKind));
         left -= size;
     }
     releaseGroup();
@@ -761,7 +780,7 @@ function drawDistrictWorld() {
     const v = districtVisible();
     const sees = (l, t, r, b) => r > v.left && l < v.right && b > v.top && t < v.bottom;
     // Cidade lá embaixo (passa mais devagar que o chão: parece estar longe)
-    if (!d.voidPattern) d.voidPattern = ctx.createPattern(makeCityVoid(), 'repeat');
+    if (!d.voidPattern) d.voidPattern = ctx.createPattern(makeWorldVoid(d.world), 'repeat');
     ctx.save();
     const ox = v.left * 0.45, oy = v.top * 0.45;
     ctx.translate(ox, oy);
@@ -805,17 +824,18 @@ function drawCorridor(c, r) {
     // sombra embaixo (a passarela flutua sobre a cidade)
     ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
     if (c.horizontal) ctx.fillRect(r.x, r.y + r.h, r.w, 16); else ctx.fillRect(r.x + r.w, r.y, 16, r.h);
-    ctx.fillStyle = '#17112c';
+    const look = DISTRICT_WORLDS[district.world].corridor;
+    ctx.fillStyle = look.floor;
     ctx.fillRect(r.x, r.y, r.w, r.h);
     // grade
-    ctx.strokeStyle = 'rgba(120, 110, 170, 0.18)';
+    ctx.strokeStyle = look.grate;
     ctx.lineWidth = 2;
     ctx.beginPath();
     if (c.horizontal) for (let x = r.x + 8; x < r.x + r.w; x += 18) { ctx.moveTo(x, r.y + 10); ctx.lineTo(x, r.y + r.h - 10); }
     else for (let y = r.y + 8; y < r.y + r.h; y += 18) { ctx.moveTo(r.x + 10, y); ctx.lineTo(r.x + r.w - 10, y); }
     ctx.stroke();
     // faixa do meio
-    ctx.strokeStyle = 'rgba(255, 77, 255, 0.25)';
+    ctx.strokeStyle = look.stripe;
     ctx.setLineDash([16, 14]);
     ctx.lineDashOffset = -t * 0.6;
     ctx.beginPath();
@@ -828,10 +848,10 @@ function drawCorridor(c, r) {
         ? [[r.x, r.y + 3, r.x + r.w, r.y + 3], [r.x, r.y + r.h - 3, r.x + r.w, r.y + r.h - 3]]
         : [[r.x + 3, r.y, r.x + 3, r.y + r.h], [r.x + r.w - 3, r.y, r.x + r.w - 3, r.y + r.h]];
     for (const [x0, y0, x1, y1] of rails) {
-        ctx.strokeStyle = 'rgba(0, 255, 255, 0.25)';
+        ctx.strokeStyle = look.railGlow;
         ctx.lineWidth = 8;
         ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
-        ctx.strokeStyle = '#3ff6ff';
+        ctx.strokeStyle = look.rail;
         ctx.lineWidth = 2.5;
         ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
     }
@@ -843,8 +863,8 @@ function drawCorridor(c, r) {
             const lx = c.horizontal ? r.x + k : r.x + (side ? r.w - 3 : 3);
             const ly = c.horizontal ? r.y + (side ? r.h - 3 : 3) : r.y + k;
             const glow = ctx.createRadialGradient(lx, ly, 1, lx, ly, 26);
-            glow.addColorStop(0, `rgba(255, 240, 200, ${0.35 * on})`);
-            glow.addColorStop(1, 'rgba(255, 240, 200, 0)');
+            glow.addColorStop(0, `rgba(${look.light}, ${0.35 * on})`);
+            glow.addColorStop(1, `rgba(${look.light}, 0)`);
             ctx.fillStyle = glow;
             ctx.fillRect(lx - 26, ly - 26, 52, 52);
         }
@@ -914,7 +934,10 @@ function renderRoomFloor(room, M) {
     const savedArena = arena, savedState = mapState;
     arena = { left: M, top: M, right: M + room.w, bottom: M + room.h };
     mapState = { ...savedState, puddles: [] }; // o piso do Telhado desenha as poças do mapa: aqui não há
-    if (room.style === 'rooftop') renderRooftopFloor(g); else renderPlazaFloor(g);
+    if (room.style === 'rooftop') renderRooftopFloor(g);
+    else if (room.style === 'web') renderWebFloor(g);
+    else if (room.style === 'cathouse') renderCatHouseFloor(g);
+    else renderPlazaFloor(g);
     arena = savedArena;
     mapState = savedState;
     // Só a sala e o brilho da mureta: o resto fica transparente (aparece a cidade lá embaixo)
@@ -963,7 +986,7 @@ function updateDistrictBar() {
         ? `🏙️ ANDAR ${d.floor} · ${d.current.type === 'final' ? 'SALA FINAL' : d.current.type === 'elite' ? 'SALA DE ELITE' : 'SALA EM LUTA'} · ONDA ${Math.max(1, d.wave)}/${d.waves} · ${mobs} inimigos · ${cash}`
         : d.phase === 'floorClear'
             ? `🏙️ ANDAR ${d.floor} LIMPO · entrem no portal da sala final · ${cash}`
-            : `🏙️ ANDAR ${d.floor} · ${left} salas para limpar · ${d.kills} inimigos derrotados · ${cash}`;
+            : `🏙️ ANDAR ${d.floor} · ${DISTRICT_WORLDS[d.world].name} · ${left} salas para limpar · ${d.kills} inimigos derrotados · ${cash}`;
     if (text !== d.barText) { d.bar.innerText = text; d.barText = text; }
 }
 
@@ -972,7 +995,9 @@ function drawDistrictGround() {
     const d = district;
     if (!d) return;
     drawStations();
+    for (const w of d.webs) drawWebPatch(w);
     drawEliteHazards();
+    drawBossHazards();
     for (const f of fighters) if (f.isElite && !f.isDead) f.drawWarnings();
     for (const c of d.chips) drawChip(c);
     for (const c of d.capsules) drawCapsule(c);
@@ -1067,7 +1092,7 @@ function drawMinimap() {
         const look = fighting ? { fill: 'rgba(255, 59, 107, 0.45)', line: '#ff3b6b', mark: '!', color: '#ffd0da' }
             : r.cleared ? { fill: 'rgba(109, 255, 138, 0.28)', line: '#6dff8a', mark: r.type === 'start' ? '⌂' : '✓', color: '#c8ffd4' }
             : { fill: 'rgba(60, 60, 90, 0.5)', line: '#7a7a9a', mark: '?', color: '#9a9ab8', dashed: true };
-        if (r.type === 'final') Object.assign(look, { mark: d.portal ? '◎' : '☠', color: d.portal ? '#ffd23f' : '#ffb347' });
+        if (r.type === 'final') Object.assign(look, { mark: d.portal ? '◎' : DISTRICT_WORLDS[d.world].boss ? '👑' : '☠', color: d.portal ? '#ffd23f' : '#ffb347' });
         if (r.type === 'elite' && !r.cleared && !fighting) Object.assign(look, { fill: 'rgba(255, 140, 40, 0.3)', line: '#ffb347', mark: '💀', color: '#ffb347', dashed: !r.visited });
         if (r.type === 'shop') Object.assign(look, { fill: 'rgba(255, 210, 63, 0.25)', line: '#ffd23f', mark: '$', color: '#ffe9a0', dashed: !r.visited });
         if (r.type === 'clinic') {
@@ -1372,7 +1397,7 @@ function startEliteFight(room, humans) {
     d.waves = 1;
     d.wave = 1;
     d.waveSize = ELITE_ESCORT + 2 * (humans - 1);
-    d.groups = [Array.from({ length: d.waveSize }, () => (Math.random() < d.robotShare ? 'minirobot' : 'zombie'))];
+    d.groups = [Array.from({ length: d.waveSize }, pickEnemyKind)];
     d.spawns = [{ x: room.cx, y: room.cy - 30, kind, elite: true, mods, t: ROOM_SPAWN_WARN + 20 }];
     d.eliteCalled = false;
     d.elite = null;
@@ -1396,7 +1421,7 @@ function updateEliteFight() {
     const e = d.elite;
     if (!e || e.isDead || d.eliteCalled || e.health > e.maxHealth * ELITE_CALL_AT) return;
     d.eliteCalled = true;
-    d.groups.push(Array.from({ length: 4 }, () => (Math.random() < d.robotShare ? 'minirobot' : 'zombie')));
+    d.groups.push(Array.from({ length: 4 }, pickEnemyKind));
     releaseGroup();
     floatingTexts.push(new FloatingText(e.x, e.y - e.height - 10, 'REFORÇOS!', '#ff3b6b'));
 }
@@ -1412,7 +1437,8 @@ function onEliteDown(e) {
         const b = Math.random() * Math.PI * 2, sp = 2 + Math.random() * 4;
         d.chips.push({ x: e.x, y: e.y, vx: Math.cos(b) * sp, vy: Math.sin(b) * sp * 0.6, life: CHIP_LIFE, hop: Math.floor(Math.random() * 6) });
     }
-    announcer.call('ELITE DOWN!', { color: '#ffd23f', priority: 3, sub: e.name.toUpperCase() });
+    announcer.call(e.isDistrictBoss ? 'BOSS DOWN!' : 'ELITE DOWN!', { color: '#ffd23f', priority: 3, sub: e.name.toUpperCase() });
+    if (e.isDistrictBoss) { d.eggs = []; d.yarns = []; } // ovos não chocam e os novelos param
     removeEliteBar();
     d.elite = null;
 }
@@ -1499,7 +1525,7 @@ function buildEliteBar(e) {
     removeEliteBar();
     const bar = makeEl('div', 'training-bar elite-bar', document.getElementById('game-container'));
     const name = makeEl('span', 'elite-name', bar);
-    name.innerText = `💀 ${e.name.toUpperCase()}`;
+    name.innerText = `${e.isDistrictBoss ? '👑' : '💀'} ${e.name.toUpperCase()}`;
     const mods = makeEl('span', 'elite-mods', bar);
     e.mods.forEach(id => {
         const tag = makeEl('span', 'elite-mod', mods);
@@ -1524,4 +1550,44 @@ function updateEliteBar() {
 function removeEliteBar() {
     const d = district;
     if (d && d.eliteBar) { d.eliteBar.bar.remove(); d.eliteBar = null; }
+}
+
+// =====================================================================
+// Sala do chefe (a sala final dos mundos que têm chefe)
+// =====================================================================
+// Sem ondas: o chefe surge no meio da sala. Com metade da vida ele chama reforço (como a elite) e fica mais
+// rápido. Usa a mesma barra no alto e a mesma recompensa da elite; ao cair, a sala fica limpa e o portal abre.
+
+// Inimigo comum sorteado conforme o mundo do andar (na Neon City, a parte de robôs cresce a cada sala)
+function pickEnemyKind() {
+    const d = district;
+    const mix = DISTRICT_WORLDS[d.world].enemies;
+    if (!mix) return Math.random() < d.robotShare ? 'minirobot' : 'zombie';
+    let r = Math.random();
+    for (const [kind, share] of Object.entries(mix)) {
+        if ((r -= share) <= 0) return kind;
+    }
+    return Object.keys(mix)[0];
+}
+
+function startBossFight(room, kind) {
+    const d = district;
+    d.waves = 1;
+    d.wave = 1;
+    d.waveSize = 4;
+    d.groups = [];
+    d.spawns = [{ x: room.cx, y: room.cy - 30, kind, boss: true, t: ROOM_SPAWN_WARN + 30 }];
+    d.eliteCalled = false;
+    d.elite = null;
+}
+
+function spawnBoss(s) {
+    const d = district;
+    const humans = fighters.filter(f => !f.isMob).length;
+    const boss = makeDistrictBoss(s.kind, s.x, s.y, d.scale, humans);
+    fighters.push(boss);
+    d.elite = boss;
+    screenShake = Math.max(screenShake, 12);
+    sfx.play('boss_roar');
+    buildEliteBar(boss);
 }
