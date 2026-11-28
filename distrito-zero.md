@@ -2,7 +2,7 @@
 
 Modo hack and slash cooperativo do Cybernetic Fury. É um modo novo, ao lado de Solo, Multiplayer e Boss Battle: os outros modos continuam como estão.
 
-> **Status:** etapa 1 no jogo (card "Distrito Zero" na tela inicial, em teste): salas da Neon City com ondas de Zumbis e Mini-Robôs, portas, dash e mira priorizando a frente. Código em `distrito.js` e `inimigos.js`. O resto ainda é plano.
+> **Status:** etapas 1 e 2 no jogo (card "Distrito Zero" na tela inicial, em teste): andares gerados com salas da Neon City ligadas por passarelas neon, barreiras que fecham durante a luta, ondas de Zumbis e Mini-Robôs, câmera do grupo, puxão de quem fica para trás, minimapa, sala final com portal para o próximo andar, dash e mira priorizando a frente. Código em `distrito.js` e `inimigos.js`. O resto ainda é plano.
 > As anotações originais de cada parte estão na pasta [`distrito-zero/`](distrito-zero/) (power-ups, inimigos, mapas, chefes e pets).
 
 ---

@@ -42,6 +42,7 @@ function resolveCollisions() {
                 }
             }
         }
+        if (match.district) { districtClamp(f); continue; } // Distrito Zero: salas e passarelas (distrito.js)
         f.x = Math.max(arena.left, Math.min(arena.right, f.x));
         f.y = Math.max(arena.top, Math.min(arena.bottom, f.y));
     }
@@ -186,10 +187,12 @@ function draw() {
     rigWarmTick();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvasWidth, canvasHeight);
-    ctx.setTransform(viewScale, 0, 0, viewScale, 0, 0);
+    if (match.district && district) districtView(); // câmera que segue o grupo pelo andar
+    else ctx.setTransform(viewScale, 0, 0, viewScale, 0, 0);
     if (screenShake > 0) ctx.translate((Math.random() - 0.5) * screenShake, (Math.random() - 0.5) * screenShake);
     ctx.imageSmoothingEnabled = false;
-    drawArenaFloor();
+    if (match.district && district) drawDistrictWorld(); // salas, passarelas e a cidade lá embaixo
+    else drawArenaFloor();
     drawMapGround();
     if (match.district) drawDistrictGround(); // portas e avisos de onde os inimigos vão nascer
     drawBossGround(); // buraco e rachaduras do Cérbero

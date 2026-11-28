@@ -1,8 +1,11 @@
-// --- Distrito Zero (etapa 1: sala de teste) ---
-// Modo hack and slash cooperativo (o plano completo está em distrito-zero.md). Nesta primeira etapa:
-// uma sala da Neon City com ondas de Zumbis e Mini-Robôs (inimigos.js); as portas ficam trancadas até a sala
-// ser limpa, e a porta de saída leva para a próxima sala, mais difícil. Defesa vira dash, e a mira automática
-// dá prioridade a quem está à frente. A partida acaba quando todos os jogadores caem.
+// --- Distrito Zero (etapas 1 e 2) ---
+// Modo hack and slash cooperativo (o plano completo está em distrito-zero.md).
+// Cada andar é gerado na hora: salas da Neon City numa grade, ligadas por passarelas neon suspensas sobre a
+// cidade. Ao entrar numa sala ainda não limpa, as barreiras fecham e vêm as ondas de Zumbis e Mini-Robôs
+// (inimigos.js); limpou, elas abrem e o grupo segue pelas passarelas. A câmera segue o meio do grupo (e enquadra
+// a sala inteira durante a luta); quem fica muito para trás é puxado. A sala mais distante é a final: limpou,
+// abre o portal para o próximo andar. Defesa vira dash, e a mira dá prioridade a quem está à frente.
+// A partida acaba quando todos os jogadores caem.
 
 // Dash (no lugar da defesa, só neste modo)
 const DASH_STEPS = 9;          // passos que o dash dura
@@ -10,17 +13,42 @@ const DASH_SPEED = 13;         // pixels por passo (~120 px no total)
 const DASH_INVULN = 14;        // passos invencível
 const DASH_CHARGES = 2;
 const DASH_RECHARGE = 55;      // passos para recarregar uma carga
-// Salas
-const ROOM_INTRO = 70;         // respiro antes da primeira onda
+// Ondas
+const ROOM_INTRO = 50;         // respiro entre fechar as barreiras e a primeira onda
 const ROOM_SPAWN_WARN = 45;    // aviso no chão antes de cada inimigo aparecer
 const ROOM_SPAWN_MIN_DIST = 230; // inimigo não nasce colado em ninguém
 const ROOM_WAVE_MAX = 26;      // inimigos numa onda, no máximo
+// A onda chega em grupos (de cantos diferentes da sala), um depois do outro, em vez de todo mundo junto
+const WAVE_GROUP_MIN = 3, WAVE_GROUP_MAX = 4;
+const WAVE_GROUP_ALIVE = 3;    // o próximo grupo só vem com no máximo tantos inimigos de pé...
+const WAVE_GROUP_MAX_WAIT = 600; // ...ou depois de 10 s, para a sala não travar
+const WAVE_NEXT_AT = 0.1;      // a próxima onda só vem com a atual quase limpa (10% de pé)
+// Cápsulas de vida que os inimigos soltam
+const CAPSULE_CHANCE = 0.07;   // chance por inimigo derrotado
+const CAPSULE_PITY = 15;       // depois de tantos abates sem cápsula, a próxima cai com certeza
+const CAPSULE_HEAL = 0.08;     // cura 8% da vida máxima
+const CAPSULE_LIFE = 600;      // some depois de 10 s (pisca nos últimos 2)
+const CAPSULE_MAGNET = 110;    // jogador a essa distância puxa a cápsula
 const ROOM_CLEAR_HEAL = 0.2;   // limpar a sala cura 20% da vida
-const ROOM_REVIVE_HEALTH = 0.3; // quem caiu volta na sala seguinte com 30%
-const ROOM_KILL_ENERGY = 10;   // energia da ultimate por inimigo derrotado
-const ROOM_FADE = 24;          // passos escurecendo/clareando entre as salas
-const DOOR_HALF = 46;          // meia largura da porta
-const DISTRICT_MAPS = ['plaza', 'rooftop']; // Neon City
+const ROOM_REVIVE_HEALTH = 0.3; // quem caiu volta quando a sala é limpa, com 30%
+const ROOM_KILL_ENERGY = 10;   // energia da ultimate por inimigo derrotado (antes do corte abaixo)
+// Ritmo próprio deste modo (sem mexer no PvP): com dezenas de inimigos, golpe acertando o tempo todo enchia a
+// ultimate a cada 2-7 s. Aqui toda energia ganha (regeneração, golpes, abates) vale só 30%; e os golpes saem
+// ~30% mais rápido (as cartas de cibernética vão poder somar mais por cima).
+const DISTRICT_ENERGY_RATE = 0.3;
+const DISTRICT_ATTACK_SPEED = 0.75; // recarga do golpe multiplicada por isto
+// Andar
+const FLOOR_COLS = 4, FLOOR_ROWS = 3; // grade onde as salas são sorteadas
+const ROOM_W = 900, ROOM_H = 520;     // área andável de cada sala (o mesmo papel da arena)
+const ROOM_WALL = 22;                 // mureta em volta da sala (desenhada pelo piso da Praça Neon)
+const CELL_X = ROOM_W + 340, CELL_Y = ROOM_H + 300; // distância entre salas vizinhas (o resto é passarela)
+const FLOOR_MARGIN = 260;             // vazio em volta do andar
+const CORRIDOR_HALF = 74;             // meia largura da passarela
+const CORRIDOR_WALK = CORRIDOR_HALF - FIGHTER_RADIUS - 4; // até onde o centro do lutador vai, de lado
+const ROOM_ENTER_INSET = 50;          // entrou mesmo na sala (não só na boca da passarela)
+const PULL_DIST = 820;                // mais longe que isto do líder do grupo: é puxado até ele
+const ROOM_FADE = 24;                 // passos escurecendo/clareando ao trocar de andar
+const CAMERA_LIFT = 40;               // a câmera desce um pouco: o placar fica em cima da sala
 
 let district = null;
 
@@ -30,7 +58,7 @@ function createDistrictFighters() {
     fighters = [];
     activePlayers().forEach((player, i) => {
         const char = CHARACTERS.find(c => c.id === match.picks[i]);
-        const f = new Fighter(arena.left + 80, (arena.top + arena.bottom) / 2, char.name, char.id, 0, player);
+        const f = new Fighter(0, 0, char.name, char.id, 0, player);
         attachInput(f, player);
         f.dashCharges = DASH_CHARGES;
         f.dashRecharge = 0;
@@ -41,68 +69,169 @@ function createDistrictFighters() {
 }
 
 function startDistrict() {
-    district = { room: 0, kills: 0, steps: 0, fade: 0, fadeDir: 0, bar: null, barText: '' };
-    const bar = makeEl('div', 'training-bar district-bar', document.getElementById('game-container'));
-    district.bar = bar;
-    startDistrictRoom(1);
+    district = {
+        floor: 0, kills: 0, cleared: 0, steps: 0, fade: 0, fadeDir: 0,
+        bar: null, barText: '', spawns: [], cam: null, voidPattern: null,
+    };
+    district.bar = makeEl('div', 'training-bar district-bar', document.getElementById('game-container'));
+    startFloor(1);
 }
 
 function resetDistrict() {
     district = null;
 }
 
-// Prepara a sala n: mapa, jogadores na porta de entrada, ondas e portas
-function startDistrictRoom(n) {
-    const d = district;
-    d.room = n;
-    match.map = DISTRICT_MAPS[(n - 1) % DISTRICT_MAPS.length];
-    setupArena();
-    mapState.banner = n === 1 ? mapState.banner : 0;
-    projectiles = [];
-    hazards = [];
-    fighters = fighters.filter(f => !f.isMob);
-    // Porta de saída num dos lados; a entrada é a do lado oposto
-    const sides = ['right', 'top', 'bottom'];
-    d.exit = sides[Math.floor(Math.random() * sides.length)];
-    d.entry = { right: 'left', top: 'bottom', bottom: 'top' }[d.exit];
-    const players = fighters.filter(f => !f.isMob);
-    players.forEach((f, i) => {
-        const spot = doorSpot(d.entry, 70, (i - (players.length - 1) / 2) * 44);
-        f.x = spot.x; f.y = spot.y;
-        f.kbx = 0; f.kby = 0;
-        f.dash = null;
-        if (f.isDead) {
-            // Quem caiu na sala anterior volta para a próxima
-            f.isDead = false;
-            f.deathTimer = 0;
-            f.health = Math.round(f.maxHealth * ROOM_REVIVE_HEALTH);
-            floatingTexts.push(new FloatingText(f.x, f.y - f.height - 16, 'DE VOLTA!', '#6dff8a'));
+// --- Geração do andar ---
+// Cresce a partir da sala inicial, sempre ligando a sala nova a uma vizinha que já existe (árvore), e às vezes
+// fecha um ciclo. A sala final é a mais distante (em passarelas) da inicial.
+function generateFloor(count) {
+    const key = (x, y) => `${x},${y}`;
+    const start = { gx: Math.floor(Math.random() * FLOOR_COLS), gy: Math.floor(Math.random() * FLOOR_ROWS) };
+    const cells = new Map([[key(start.gx, start.gy), start]]);
+    const rooms = [start];
+    const links = [];
+    const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    let guard = 0;
+    while (rooms.length < count && guard++ < 500) {
+        const from = rooms[Math.floor(Math.random() * rooms.length)];
+        const [dx, dy] = dirs[Math.floor(Math.random() * 4)];
+        const gx = from.gx + dx, gy = from.gy + dy;
+        if (gx < 0 || gy < 0 || gx >= FLOOR_COLS || gy >= FLOOR_ROWS || cells.has(key(gx, gy))) continue;
+        const room = { gx, gy };
+        cells.set(key(gx, gy), room);
+        rooms.push(room);
+        links.push([from, room]);
+    }
+    // Um ciclo de vez em quando (dois caminhos para a mesma sala)
+    for (const a of rooms) {
+        for (const [dx, dy] of [[1, 0], [0, 1]]) {
+            const b = cells.get(key(a.gx + dx, a.gy + dy));
+            if (b && !links.some(([p, q]) => (p === a && q === b) || (p === b && q === a)) && Math.random() < 0.2) links.push([a, b]);
         }
+    }
+    // Retângulos no mundo
+    for (const r of rooms) {
+        r.x0 = FLOOR_MARGIN + r.gx * CELL_X;
+        r.y0 = FLOOR_MARGIN + r.gy * CELL_Y;
+        r.x1 = r.x0 + ROOM_W;
+        r.y1 = r.y0 + ROOM_H;
+        r.cx = (r.x0 + r.x1) / 2;
+        r.cy = (r.y0 + r.y1) / 2;
+        r.links = [];
+        r.visited = false;
+        r.cleared = false;
+        r.cache = null;
+    }
+    const corridors = links.map(([a, b]) => {
+        const horizontal = a.gy === b.gy;
+        const [p, q] = horizontal ? (a.gx < b.gx ? [a, b] : [b, a]) : (a.gy < b.gy ? [a, b] : [b, a]);
+        const c = { a: p, b: q, horizontal };
+        // Área andável (centro do lutador): entra um pouco nas duas salas para não ter degrau
+        c.walk = horizontal
+            ? { left: p.x1 - 6, right: q.x0 + 6, top: p.cy - CORRIDOR_WALK, bottom: p.cy + CORRIDOR_WALK }
+            : { left: p.cx - CORRIDOR_WALK, right: p.cx + CORRIDOR_WALK, top: p.y1 - 6, bottom: q.y0 + 6 };
+        p.links.push(c);
+        q.links.push(c);
+        return c;
     });
-    // Dificuldade: mais ondas, mais inimigos e inimigos mais fortes a cada sala; mais jogadores, mais inimigos
-    const humans = players.length;
-    d.waves = 2 + Math.min(2, Math.floor((n - 1) / 2));
-    d.waveSize = Math.min(ROOM_WAVE_MAX, Math.round((4 + n * 1.5) * (1 + 0.5 * (humans - 1))));
-    d.robotShare = Math.min(0.45, 0.15 + 0.05 * n);
-    d.scale = { hp: 1 + 0.15 * (n - 1), damage: 1 + 0.08 * (n - 1) };
-    d.wave = 0;
-    d.spawns = [];
-    d.phase = 'fight';
-    d.delay = ROOM_INTRO;
-    d.doorOpen = false;
-    floorCache = null;
-    announcer.call(`ROOM ${n}`, { color: '#3ff6ff', priority: 2, sub: n === 1 ? 'DISTRITO ZERO' : '' });
+    // Distância (em passarelas) até a sala inicial: a mais longe é a final
+    const dist = new Map([[start, 0]]);
+    const queue = [start];
+    while (queue.length) {
+        const r = queue.shift();
+        for (const c of r.links) {
+            const o = c.a === r ? c.b : c.a;
+            if (!dist.has(o)) { dist.set(o, dist.get(r) + 1); queue.push(o); }
+        }
+    }
+    const far = Math.max(...rooms.map(r => dist.get(r)));
+    const finals = rooms.filter(r => dist.get(r) === far);
+    const final = finals[Math.floor(Math.random() * finals.length)];
+    for (const r of rooms) r.type = r === start ? 'start' : r === final ? 'final' : 'combat';
+    start.visited = true;
+    start.cleared = true;
+    return { rooms, corridors, start, final };
 }
 
-// Ponto perto de uma parede (para as portas e para quem entra): inset para dentro, offset ao longo da parede
-function doorSpot(side, inset = 0, offset = 0) {
-    const cx = (arena.left + arena.right) / 2, cy = (arena.top + arena.bottom) / 2;
-    switch (side) {
-        case 'left': return { x: arena.left + inset, y: cy + offset };
-        case 'right': return { x: arena.right - inset, y: cy + offset };
-        case 'top': return { x: cx + offset, y: arena.top + inset };
-        default: return { x: cx + offset, y: arena.bottom - inset };
-    }
+// Obstáculos da Praça Neon em cada sala (sem tampar a boca das passarelas)
+function furnishRoom(room) {
+    if (room.type === 'start') return [];
+    const saved = arena;
+    arena = { left: room.x0, top: room.y0, right: room.x1, bottom: room.y1 };
+    const layout = MAPS.plaza[room.type === 'final' || Math.random() < 0.5 ? 'team' : 'duel'];
+    const mouths = room.links.map(c => corridorMouth(c, room));
+    const list = layout.map(([kind, fx, fy]) => {
+        const p = arenaPoint(fx, fy);
+        return makeObstacle(kind, p.x, p.y);
+    }).filter(o => {
+        const c = isRound(o) ? { x: o.x, y: o.y } : obstacleCenter(o);
+        return mouths.every(m => Math.hypot(c.x - m.x, c.y - m.y) > 170);
+    });
+    arena = saved;
+    return list;
+}
+
+// Ponto onde a passarela encontra a sala
+function corridorMouth(c, room) {
+    if (c.horizontal) return { x: room === c.a ? room.x1 : room.x0, y: room.cy };
+    return { x: room.cx, y: room === c.a ? room.y1 : room.y0 };
+}
+
+// Monta o andar n: mapa novo, jogadores no meio da sala inicial
+function startFloor(n) {
+    const d = district;
+    d.floor = n;
+    const count = Math.min(FLOOR_COLS * FLOOR_ROWS - 3, 5 + n);
+    Object.assign(d, generateFloor(count));
+    d.walkable = null; // área andável do andar novo (montada no primeiro uso)
+    // O que o setupArena faria, mas para o andar inteiro
+    mapId = 'plaza';
+    obstacles = [];
+    hazards = [];
+    shockwaves = [];
+    walls = [];
+    lifeOrbs = [];
+    turrets = [];
+    pickups = [];
+    bushes = [];
+    projectiles = [];
+    mapState = createMapState(MAPS.plaza);
+    mapState.banner = 0;
+    floorCache = null;
+    for (const r of d.rooms) obstacles.push(...furnishRoom(r));
+    fighters = fighters.filter(f => !f.isMob);
+    d.current = d.start;
+    d.leader = null;
+    d.locked = false;
+    d.phase = 'explore';
+    d.spawns = [];
+    d.portal = null;
+    d.capsules = [];
+    d.groups = [];
+    setArenaTo(d.start);
+    const players = fighters.filter(f => !f.isMob);
+    players.forEach((f, i) => {
+        f.x = d.start.cx + (i - (players.length - 1) / 2) * 50;
+        f.y = d.start.cy;
+        f.kbx = 0; f.kby = 0;
+        f.dash = null;
+        if (f.isDead) revivePlayer(f, f.x, f.y);
+    });
+    d.cam = null; // a câmera pula direto para o grupo
+    announcer.call(`FLOOR ${n}`, { color: '#3ff6ff', priority: 2, sub: 'DISTRITO ZERO' });
+}
+
+// A arena (onde as habilidades, os tiros e o locutor se baseiam) é sempre a sala atual
+function setArenaTo(room) {
+    arena = { left: room.x0, top: room.y0, right: room.x1, bottom: room.y1 };
+}
+
+function revivePlayer(f, x, y) {
+    f.isDead = false;
+    f.deathTimer = 0;
+    f.health = Math.round(f.maxHealth * ROOM_REVIVE_HEALTH);
+    f.x = x; f.y = y;
+    floatingTexts.push(new FloatingText(f.x, f.y - f.height - 16, 'DE VOLTA!', '#6dff8a'));
 }
 
 // --- A cada passo ---
@@ -110,18 +239,35 @@ function updateDistrict() {
     const d = district;
     if (!d) return;
     d.steps++;
+    slowEnergyGain();
     updateDashes();
+    updateCapsules();
     // Inimigos que já terminaram de cair saem da lista
     if (d.steps % 30 === 0) fighters = fighters.filter(f => !(f.isMob && f.isDead && f.deathTimer <= 0));
 
-    // Troca de sala: escurece, monta a próxima e clareia
+    // Troca de andar: escurece, monta o próximo e clareia
     if (d.fadeDir) {
         d.fade += d.fadeDir / ROOM_FADE;
-        if (d.fadeDir > 0 && d.fade >= 1) { d.fade = 1; d.fadeDir = -1; startDistrictRoom(d.room + 1); }
+        if (d.fadeDir > 0 && d.fade >= 1) { d.fade = 1; d.fadeDir = -1; startFloor(d.floor + 1); }
         else if (d.fadeDir < 0 && d.fade <= 0) { d.fade = 0; d.fadeDir = 0; }
     }
 
-    if (d.phase === 'fight') {
+    const players = fighters.filter(f => !f.isMob && alive(f));
+    if (d.phase === 'explore' || d.phase === 'floorClear') {
+        // Em que sala cada um está: a primeira vez numa sala não limpa fecha as barreiras
+        for (const f of players) {
+            const room = d.rooms.find(r => f.x > r.x0 + ROOM_ENTER_INSET && f.x < r.x1 - ROOM_ENTER_INSET && f.y > r.y0 + ROOM_ENTER_INSET && f.y < r.y1 - ROOM_ENTER_INSET);
+            if (!room) continue;
+            if (room !== d.current) { d.current = room; d.leader = f; room.visited = true; setArenaTo(room); }
+            if (!room.cleared && d.phase === 'explore') { lockRoom(room, f); break; }
+        }
+        if (d.phase !== 'fight') pullStragglers(players);
+        // Portal do próximo andar
+        if (d.portal && !d.fadeDir && players.some(f => Math.hypot(f.x - d.portal.x, f.y - d.portal.y) < 44)) {
+            d.fadeDir = 1;
+            sfx.play('vex_special');
+        }
+    } else if (d.phase === 'fight') {
         if (d.delay > 0) d.delay--;
         // Avisos no chão viram inimigos
         for (const s of d.spawns) {
@@ -132,33 +278,102 @@ function updateDistrict() {
         d.spawns = d.spawns.filter(s => s.t > 0);
         const mobs = fighters.filter(f => f.isMob && alive(f)).length;
         if (!d.spawns.length && d.delay <= 0) {
-            if (d.wave < d.waves && mobs <= Math.floor(d.waveSize * 0.25)) spawnWave();
-            else if (d.wave >= d.waves && mobs === 0) roomCleared();
+            // Próximo grupo da onda: quando sobrar pouca gente de pé (ou depois de um tempo)
+            if (d.groups.length) {
+                if (--d.groupTimer <= 0 || mobs <= WAVE_GROUP_ALIVE) releaseGroup();
+            } else if (d.wave < d.waves && mobs <= Math.floor(d.waveSize * WAVE_NEXT_AT)) spawnWave();
+            else if (d.wave >= d.waves && mobs === 0 && !d.groups.length) roomCleared();
         }
-    } else if (d.phase === 'cleared' && !d.fadeDir) {
-        // Alguém vivo encostou na porta aberta: próxima sala
-        const door = doorSpot(d.exit);
-        const horizontal = d.exit === 'top' || d.exit === 'bottom';
-        const through = fighters.some(f => !f.isMob && alive(f) && (horizontal
-            ? Math.abs(f.x - door.x) < DOOR_HALF && Math.abs(f.y - door.y) < 14
-            : Math.abs(f.y - door.y) < DOOR_HALF && Math.abs(f.x - door.x) < 14));
-        if (through) { d.fadeDir = 1; d.phase = 'leaving'; sfx.play('vex_step'); }
     }
     if (d.steps % 10 === 0) updateDistrictBar();
 }
 
+// Entrou numa sala ainda não limpa: barreiras fecham, quem está fora é puxado para dentro e as ondas começam
+function lockRoom(room, entrant) {
+    const d = district;
+    d.phase = 'fight';
+    d.locked = true;
+    d.leader = entrant;
+    setArenaTo(room);
+    const others = fighters.filter(f => !f.isMob && alive(f) && f !== entrant);
+    others.forEach((f, i) => {
+        const inside = f.x > room.x0 && f.x < room.x1 && f.y > room.y0 && f.y < room.y1;
+        if (!inside) pullTo(f, entrant.x + (i % 2 ? 40 : -40), entrant.y + 30 * (i + 1));
+    });
+    // Dificuldade: cresce a cada sala limpa e a cada andar; mais jogadores, mais inimigos; a sala final é mais dura
+    const n = d.cleared + 1 + (d.floor - 1) * 2;
+    const humans = fighters.filter(f => !f.isMob).length;
+    const final = room.type === 'final';
+    d.waves = 2 + Math.min(2, Math.floor((n - 1) / 2)) + (final ? 1 : 0);
+    d.waveSize = Math.min(ROOM_WAVE_MAX, Math.round((4 + n * 1.5) * (1 + 0.5 * (humans - 1))));
+    d.robotShare = Math.min(0.45, 0.15 + 0.05 * n);
+    d.scale = { hp: (1 + 0.15 * (n - 1)) * (final ? 1.25 : 1), damage: 1 + 0.08 * (n - 1) };
+    d.wave = 0;
+    d.spawns = [];
+    d.groups = [];
+    d.delay = ROOM_INTRO;
+    sfx.play('defense_break');
+    announcer.call(final ? 'FINAL ROOM!' : 'LOCKED!', { color: final ? '#ffb347' : '#ff3b6b', priority: 2 });
+}
+
+// Quem ficou muito longe do líder (quem entrou por último numa sala) é puxado até ele, com um rastro neon
+function pullStragglers(players) {
+    const d = district;
+    const leader = alive(d.leader) ? d.leader : players[0];
+    if (!leader) return;
+    players.forEach((f, i) => {
+        if (f === leader || distance(f, leader) < PULL_DIST) return;
+        pullTo(f, leader.x - 40 + (i % 2) * 80, leader.y + 30);
+    });
+}
+
+function pullTo(f, x, y) {
+    const from = { x: f.x, y: f.chestY };
+    f.x = x; f.y = y;
+    f.kbx = 0; f.kby = 0;
+    f.dash = null;
+    districtClamp(f);
+    const steps = 14;
+    for (let i = 0; i < steps; i++) {
+        const k = i / steps;
+        particles.push(new Particle(from.x + (f.x - from.x) * k, from.y + (f.chestY - from.y) * k, TEAM_COLORS[f.team], 0, { x: 0, y: -0.5 }));
+    }
+    floatingTexts.push(new FloatingText(f.x, f.y - f.height - 16, 'PUXADO!', '#3ff6ff'));
+    sfx.play('vex_step');
+}
+
+// Onda em grupos de 3 ou 4: o primeiro grupo vem logo; os outros esperam até sobrarem poucos inimigos de pé.
+// A quantidade total da onda não muda; ela só chega em sequência, sem todo mundo junto.
 function spawnWave() {
     const d = district;
     d.wave++;
-    const players = fighters.filter(f => !f.isMob && alive(f));
-    for (let i = 0; i < d.waveSize; i++) {
-        const spot = spawnSpot(players);
-        d.spawns.push({ x: spot.x, y: spot.y, kind: Math.random() < d.robotShare ? 'minirobot' : 'zombie', t: ROOM_SPAWN_WARN + i * 4 });
+    let left = d.waveSize;
+    d.groups = [];
+    while (left > 0) {
+        const size = Math.min(left, WAVE_GROUP_MIN + Math.floor(Math.random() * (WAVE_GROUP_MAX - WAVE_GROUP_MIN + 1)));
+        d.groups.push(Array.from({ length: size }, () => (Math.random() < d.robotShare ? 'minirobot' : 'zombie')));
+        left -= size;
     }
+    releaseGroup();
     if (d.wave > 1) announcer.call(`WAVE ${d.wave}`, { color: '#ffb347', priority: 1 });
 }
 
-// Lugar livre (fora dos obstáculos) e longe dos jogadores
+// Solta o próximo grupo: todos nascem juntos num ponto da sala longe dos jogadores (com o aviso no chão)
+function releaseGroup() {
+    const d = district;
+    const kinds = d.groups.shift();
+    if (!kinds) return;
+    d.groupTimer = WAVE_GROUP_MAX_WAIT;
+    const center = spawnSpot(fighters.filter(f => !f.isMob && alive(f)));
+    kinds.forEach((kind, i) => {
+        const a = (i / kinds.length) * Math.PI * 2 + Math.random();
+        const x = Math.max(arena.left + 20, Math.min(arena.right - 20, center.x + Math.cos(a) * (i ? 40 : 0)));
+        const y = Math.max(arena.top + 20, Math.min(arena.bottom - 20, center.y + Math.sin(a) * (i ? 26 : 0)));
+        d.spawns.push({ x, y, kind, t: ROOM_SPAWN_WARN + i * 6 });
+    });
+}
+
+// Lugar livre (fora dos obstáculos) e longe dos jogadores, dentro da sala atual
 function spawnSpot(players) {
     const free = (x, y) => obstacles.every(o => {
         if (isRound(o)) return Math.hypot(x - o.x, y - o.y) > o.r + 20;
@@ -179,22 +394,136 @@ function spawnSpot(players) {
 
 function roomCleared() {
     const d = district;
-    d.phase = 'cleared';
-    d.doorOpen = true;
-    announcer.call('ROOM CLEARED!', { color: '#6dff8a', priority: 2 });
+    const room = d.current;
+    room.cleared = true;
+    d.cleared++;
+    d.locked = false;
     sfx.play('heal');
-    for (const f of fighters) {
-        if (!f.isMob && alive(f)) f.heal(f.maxHealth * ROOM_CLEAR_HEAL, null);
+    const players = fighters.filter(f => !f.isMob);
+    const anchor = players.find(f => alive(f)) || players[0];
+    players.forEach((f, i) => {
+        if (f.isDead) revivePlayer(f, anchor.x + (i % 2 ? 40 : -40), anchor.y + 30);
+        else f.heal(f.maxHealth * ROOM_CLEAR_HEAL, null);
+    });
+    if (room.type === 'final') {
+        d.phase = 'floorClear';
+        d.portal = { x: room.cx, y: room.cy };
+        announcer.call('FLOOR CLEARED!', { color: '#ffd23f', priority: 3, sub: 'ENTREM NO PORTAL' });
+    } else {
+        d.phase = 'explore';
+        announcer.call('ROOM CLEARED!', { color: '#6dff8a', priority: 2 });
     }
-    const door = doorSpot(d.exit, 40);
-    floatingTexts.push(new FloatingText(door.x, door.y - 30, 'PORTA ABERTA', '#3ff6ff'));
 }
 
 // Inimigo derrotado (chamado pelo knockOut): conta e carrega a ultimate de quem derrubou
 function districtOnKill(mob, killer) {
-    if (!district) return;
-    district.kills++;
+    const d = district;
+    if (!d) return;
+    d.kills++;
     if (killer && !killer.isMob && alive(killer)) killer.energy = Math.min(killer.maxEnergy, killer.energy + ROOM_KILL_ENERGY);
+    // Cápsula de vida: sorte, ou garantida depois de muitos abates sem nenhuma
+    d.sinceCapsule = (d.sinceCapsule || 0) + 1;
+    if (Math.random() < CAPSULE_CHANCE || d.sinceCapsule >= CAPSULE_PITY) {
+        d.sinceCapsule = 0;
+        const a = Math.random() * Math.PI * 2;
+        d.capsules.push({ x: mob.x, y: mob.y, vx: Math.cos(a) * 2, vy: Math.sin(a) * 1.2, life: CAPSULE_LIFE, hop: 0 });
+    }
+}
+
+// Cápsulas no chão: pulinho ao cair, puxadas por quem chega perto, curam quem encosta e somem depois de um tempo
+function updateCapsules() {
+    const d = district;
+    for (const c of d.capsules) {
+        c.life--;
+        c.hop++;
+        c.x += c.vx; c.y += c.vy;
+        c.vx *= 0.88; c.vy *= 0.88;
+        const near = fighters.filter(f => !f.isMob && alive(f)).sort((p, q) => Math.hypot(p.x - c.x, p.y - c.y) - Math.hypot(q.x - c.x, q.y - c.y))[0];
+        if (!near) continue;
+        const dist = Math.hypot(near.x - c.x, near.y - c.y);
+        if (dist < 24) {
+            near.heal(near.maxHealth * CAPSULE_HEAL, null);
+            sfx.play('heal');
+            for (let i = 0; i < 10; i++) particles.push(new Particle(near.x + (Math.random() - 0.5) * 20, near.chestY + (Math.random() - 0.5) * 20, '#6dff8a', 0, { x: (Math.random() - 0.5) * 2, y: -1 - Math.random() * 2 }));
+            c.life = 0;
+        } else if (dist < CAPSULE_MAGNET) {
+            const k = 6 / dist;
+            c.x += (near.x - c.x) * k;
+            c.y += (near.y - c.y) * k;
+        }
+    }
+    d.capsules = d.capsules.filter(c => c.life > 0);
+}
+
+// Cápsula: pílula verde neon com uma cruz, flutuando de leve (pisca antes de sumir)
+function drawCapsule(c) {
+    if (c.life < 120 && Math.floor(c.life / 6) % 2 === 0) return;
+    const lift = c.hop < 16 ? Math.sin((c.hop / 16) * Math.PI) * 14 : 4 + Math.sin(c.hop * 0.1) * 2;
+    const x = c.x, y = c.y - 10 - lift;
+    ctx.save();
+    ctx.fillStyle = 'rgba(5, 0, 15, 0.45)';
+    ctx.beginPath(); ctx.ellipse(c.x, c.y, 8, 3, 0, 0, Math.PI * 2); ctx.fill();
+    const glow = ctx.createRadialGradient(x, y, 2, x, y, 20);
+    glow.addColorStop(0, 'rgba(109, 255, 138, 0.45)');
+    glow.addColorStop(1, 'rgba(109, 255, 138, 0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(x - 20, y - 20, 40, 40);
+    ctx.fillStyle = '#0a2a14';
+    ctx.fillRect(x - 8, y - 5, 16, 10);
+    ctx.fillStyle = '#6dff8a';
+    ctx.fillRect(x - 7, y - 4, 14, 8);
+    ctx.fillStyle = '#eafff0';
+    ctx.fillRect(x - 1, y - 3, 2, 6);
+    ctx.fillRect(x - 3, y - 1, 6, 2);
+    ctx.restore();
+}
+
+// Energia: o que subiu desde o último passo vale só DISTRICT_ENERGY_RATE (gastar a ultimate não é afetado)
+function slowEnergyGain() {
+    for (const f of fighters) {
+        if (f.isMob) continue;
+        if (f.prevEnergy !== undefined && f.energy > f.prevEnergy) {
+            f.energy = f.prevEnergy + (f.energy - f.prevEnergy) * DISTRICT_ENERGY_RATE;
+            // Perto do máximo o ganho fica tão pequeno que a barra nunca completaria (159,99 de 160): completa
+            if (f.maxEnergy - f.energy < 0.2) f.energy = f.maxEnergy;
+        }
+        f.prevEnergy = f.energy;
+    }
+}
+
+// Golpes mais rápidos: depois de cada golpe (ou tiro) dos jogadores, a recarga fica menor
+const fighterAttackBase = Fighter.prototype.attack;
+Fighter.prototype.attack = function (type) {
+    const before = this.attackCooldown;
+    fighterAttackBase.call(this, type);
+    if (match.district && !this.isMob && (type === 'punch' || type === 'strong_punch') && this.attackCooldown > before) {
+        this.attackCooldown = Math.max(1, Math.round(this.attackCooldown * DISTRICT_ATTACK_SPEED));
+    }
+};
+
+// --- Onde dá para andar ---
+// Com as barreiras fechadas (e para os inimigos, sempre), só a sala atual; com elas abertas, as salas e as
+// passarelas. Fora disso, volta para o ponto andável mais perto. (Chamado pelo resolveCollisions.)
+function districtClamp(f) {
+    const d = district;
+    const clampTo = (x, y, r) => ({ x: Math.max(r.left, Math.min(r.right, x)), y: Math.max(r.top, Math.min(r.bottom, y)) });
+    if (!d || f.isMob || d.locked) {
+        const p = clampTo(f.x, f.y, arena);
+        f.x = p.x; f.y = p.y;
+        return;
+    }
+    const areas = d.walkable || (d.walkable = [
+        ...d.rooms.map(r => ({ left: r.x0, top: r.y0, right: r.x1, bottom: r.y1 })),
+        ...d.corridors.map(c => c.walk),
+    ]);
+    let best = null, bestD = Infinity;
+    for (const r of areas) {
+        if (f.x >= r.left && f.x <= r.right && f.y >= r.top && f.y <= r.bottom) return;
+        const p = clampTo(f.x, f.y, r);
+        const dd = Math.hypot(p.x - f.x, p.y - f.y);
+        if (dd < bestD) { best = p; bestD = dd; }
+    }
+    if (best) { f.x = best.x; f.y = best.y; }
 }
 
 // --- Dash ---
@@ -263,28 +592,259 @@ function districtCheckGameOver() {
     announcer.say('game_over');
     const d = district;
     const s = Math.floor(d.steps / 60);
-    winText.innerText = `DISTRITO ZERO\n${match.humans > 1 ? 'Vocês chegaram' : 'Você chegou'} à sala ${d.room} · ${d.kills} inimigos · ⏱ ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    winText.innerText = `DISTRITO ZERO\n${match.humans > 1 ? 'Vocês chegaram' : 'Você chegou'} ao andar ${d.floor} · ${d.cleared} salas limpas · ${d.kills} inimigos · ⏱ ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
     winText.style.color = '#ff3b6b';
 }
 
-// --- Desenho ---
-// Barra de cima: sala, onda e inimigos restantes
+// --- Câmera ---
+// Segue o meio do grupo; com as barreiras fechadas, enquadra a sala inteira. Afasta (até 70%) quando o grupo
+// se espalha. Chamada pelo draw() no lugar da escala fixa.
+function districtView() {
+    const d = district;
+    const players = fighters.filter(f => !f.isMob && alive(f));
+    const group = players.length ? players : fighters.filter(f => !f.isMob);
+    let tx, ty, tz = 1;
+    if (d.locked || !group.length) {
+        tx = d.current.cx;
+        ty = d.current.cy - CAMERA_LIFT;
+    } else {
+        const xs = group.map(f => f.x), ys = group.map(f => f.y);
+        tx = (Math.min(...xs) + Math.max(...xs)) / 2;
+        ty = (Math.min(...ys) + Math.max(...ys)) / 2 - CAMERA_LIFT;
+        const spreadW = Math.max(...xs) - Math.min(...xs) + 520, spreadH = Math.max(...ys) - Math.min(...ys) + 380;
+        tz = Math.max(0.7, Math.min(1, WORLD_W / spreadW, WORLD_H / spreadH));
+    }
+    if (!d.cam) d.cam = { x: tx, y: ty, z: tz };
+    d.cam.x += (tx - d.cam.x) * 0.12;
+    d.cam.y += (ty - d.cam.y) * 0.12;
+    d.cam.z += (tz - d.cam.z) * 0.08;
+    const s = viewScale * d.cam.z;
+    ctx.setTransform(s, 0, 0, s, canvasWidth / 2 - d.cam.x * s, canvasHeight / 2 - d.cam.y * s);
+}
+
+// Parte do mundo que aparece na tela agora
+function districtVisible() {
+    const d = district;
+    const s = viewScale * d.cam.z;
+    const hw = canvasWidth / 2 / s, hh = canvasHeight / 2 / s;
+    return { left: d.cam.x - hw, top: d.cam.y - hh, right: d.cam.x + hw, bottom: d.cam.y + hh };
+}
+
+// --- Desenho do andar (no lugar do chão da arena) ---
+function drawDistrictWorld() {
+    const d = district;
+    if (!d || !d.cam) return;
+    const v = districtVisible();
+    const sees = (l, t, r, b) => r > v.left && l < v.right && b > v.top && t < v.bottom;
+    // Cidade lá embaixo (passa mais devagar que o chão: parece estar longe)
+    if (!d.voidPattern) d.voidPattern = ctx.createPattern(makeCityVoid(), 'repeat');
+    ctx.save();
+    const ox = v.left * 0.45, oy = v.top * 0.45;
+    ctx.translate(ox, oy);
+    ctx.fillStyle = d.voidPattern;
+    ctx.fillRect(v.left - ox - 2, v.top - oy - 2, v.right - v.left + 4, v.bottom - v.top + 4);
+    ctx.restore();
+    // Salas
+    const M = 60;
+    for (const r of d.rooms) {
+        if (!sees(r.x0 - M, r.y0 - M, r.x1 + M, r.y1 + M)) continue;
+        if (!r.cache) r.cache = renderRoomFloor(r, M);
+        ctx.drawImage(r.cache, r.x0 - M, r.y0 - M);
+        if (!r.visited) {
+            // Sala ainda não vista: mais escura
+            ctx.fillStyle = 'rgba(4, 2, 12, 0.45)';
+            ctx.fillRect(r.x0 - ROOM_WALL, r.y0 - ROOM_WALL, ROOM_W + ROOM_WALL * 2, ROOM_H + ROOM_WALL * 2);
+        }
+    }
+    // Passarelas (por cima da mureta, abrindo a passagem)
+    for (const c of d.corridors) {
+        const r = corridorRect(c);
+        if (sees(r.x, r.y, r.x + r.w, r.y + r.h)) drawCorridor(c, r);
+    }
+    // Barreiras da sala em luta
+    if (d.locked) for (const c of d.current.links) drawBarrier(c, d.current);
+    if (d.portal) drawPortal(d.portal);
+}
+
+// Retângulo desenhado da passarela (da borda de uma sala até a outra)
+function corridorRect(c) {
+    const { a, b } = c;
+    return c.horizontal
+        ? { x: a.x1 + 2, y: a.cy - CORRIDOR_HALF, w: b.x0 - a.x1 - 4, h: CORRIDOR_HALF * 2 }
+        : { x: a.cx - CORRIDOR_HALF, y: a.y1 + 2, w: CORRIDOR_HALF * 2, h: b.y0 - a.y1 - 4 };
+}
+
+// Passarela de metal suspensa: grade no chão, corrimãos neon e luzes de tempos em tempos
+function drawCorridor(c, r) {
+    const t = district.steps;
+    ctx.save();
+    // sombra embaixo (a passarela flutua sobre a cidade)
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+    if (c.horizontal) ctx.fillRect(r.x, r.y + r.h, r.w, 16); else ctx.fillRect(r.x + r.w, r.y, 16, r.h);
+    ctx.fillStyle = '#17112c';
+    ctx.fillRect(r.x, r.y, r.w, r.h);
+    // grade
+    ctx.strokeStyle = 'rgba(120, 110, 170, 0.18)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    if (c.horizontal) for (let x = r.x + 8; x < r.x + r.w; x += 18) { ctx.moveTo(x, r.y + 10); ctx.lineTo(x, r.y + r.h - 10); }
+    else for (let y = r.y + 8; y < r.y + r.h; y += 18) { ctx.moveTo(r.x + 10, y); ctx.lineTo(r.x + r.w - 10, y); }
+    ctx.stroke();
+    // faixa do meio
+    ctx.strokeStyle = 'rgba(255, 77, 255, 0.25)';
+    ctx.setLineDash([16, 14]);
+    ctx.lineDashOffset = -t * 0.6;
+    ctx.beginPath();
+    if (c.horizontal) { ctx.moveTo(r.x, r.y + r.h / 2); ctx.lineTo(r.x + r.w, r.y + r.h / 2); }
+    else { ctx.moveTo(r.x + r.w / 2, r.y); ctx.lineTo(r.x + r.w / 2, r.y + r.h); }
+    ctx.stroke();
+    ctx.setLineDash([]);
+    // corrimãos neon (com um traço largo translúcido no lugar do shadowBlur, que é caro)
+    const rails = c.horizontal
+        ? [[r.x, r.y + 3, r.x + r.w, r.y + 3], [r.x, r.y + r.h - 3, r.x + r.w, r.y + r.h - 3]]
+        : [[r.x + 3, r.y, r.x + 3, r.y + r.h], [r.x + r.w - 3, r.y, r.x + r.w - 3, r.y + r.h]];
+    for (const [x0, y0, x1, y1] of rails) {
+        ctx.strokeStyle = 'rgba(0, 255, 255, 0.25)';
+        ctx.lineWidth = 8;
+        ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+        ctx.strokeStyle = '#3ff6ff';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+    }
+    // luzes nos corrimãos
+    const len = c.horizontal ? r.w : r.h;
+    for (let k = 40; k < len - 20; k += 110) {
+        const on = 0.6 + 0.4 * Math.sin(t * 0.05 + k);
+        for (const side of [0, 1]) {
+            const lx = c.horizontal ? r.x + k : r.x + (side ? r.w - 3 : 3);
+            const ly = c.horizontal ? r.y + (side ? r.h - 3 : 3) : r.y + k;
+            const glow = ctx.createRadialGradient(lx, ly, 1, lx, ly, 26);
+            glow.addColorStop(0, `rgba(255, 240, 200, ${0.35 * on})`);
+            glow.addColorStop(1, 'rgba(255, 240, 200, 0)');
+            ctx.fillStyle = glow;
+            ctx.fillRect(lx - 26, ly - 26, 52, 52);
+        }
+    }
+    ctx.restore();
+}
+
+// Barreira vermelha na boca da passarela enquanto a sala está em luta
+function drawBarrier(c, room) {
+    const m = corridorMouth(c, room);
+    const pulse = 0.6 + 0.4 * Math.sin(district.steps * 0.2);
+    ctx.save();
+    ctx.strokeStyle = `rgba(255, 59, 107, ${0.25 * pulse})`;
+    ctx.lineWidth = 14;
+    const off = c.horizontal ? (room === c.a ? ROOM_WALL / 2 : -ROOM_WALL / 2) : 0;
+    const offY = c.horizontal ? 0 : (room === c.a ? ROOM_WALL / 2 : -ROOM_WALL / 2);
+    const x = m.x + off, y = m.y + offY;
+    const line = () => {
+        ctx.beginPath();
+        if (c.horizontal) { ctx.moveTo(x, y - CORRIDOR_HALF); ctx.lineTo(x, y + CORRIDOR_HALF); }
+        else { ctx.moveTo(x - CORRIDOR_HALF, y); ctx.lineTo(x + CORRIDOR_HALF, y); }
+        ctx.stroke();
+    };
+    line();
+    ctx.strokeStyle = '#ff3b6b';
+    ctx.lineWidth = 3;
+    line();
+    // grade
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let k = -CORRIDOR_HALF + 12; k < CORRIDOR_HALF; k += 18) {
+        if (c.horizontal) { ctx.moveTo(x - 6, y + k); ctx.lineTo(x + 6, y + k); }
+        else { ctx.moveTo(x + k, y - 6); ctx.lineTo(x + k, y + 6); }
+    }
+    ctx.stroke();
+    ctx.restore();
+}
+
+// Portal para o próximo andar, girando no meio da sala final
+function drawPortal(p) {
+    const t = district.steps;
+    ctx.save();
+    for (let i = 0; i < 3; i++) {
+        const r = 30 + i * 10 + Math.sin(t * 0.08 + i) * 3;
+        ctx.strokeStyle = ['#3ff6ff', '#ff4dff', '#ffd23f'][i];
+        ctx.globalAlpha = 0.8 - i * 0.2;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.ellipse(p.x, p.y, r, r * 0.45, 0, t * 0.03 * (i % 2 ? -1 : 1), t * 0.03 * (i % 2 ? -1 : 1) + Math.PI * 1.6);
+        ctx.stroke();
+    }
+    const glow = ctx.createRadialGradient(p.x, p.y, 2, p.x, p.y, 40);
+    glow.addColorStop(0, 'rgba(255, 255, 255, 0.6)');
+    glow.addColorStop(1, 'rgba(63, 246, 255, 0)');
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = glow;
+    ctx.beginPath(); ctx.ellipse(p.x, p.y, 40, 18, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+}
+
+// Piso de uma sala (o da Praça Neon), desenhado uma vez numa imagem com M de folga em volta
+function renderRoomFloor(room, M) {
+    const canvasRoom = document.createElement('canvas');
+    canvasRoom.width = ROOM_W + M * 2;
+    canvasRoom.height = ROOM_H + M * 2;
+    const g = canvasRoom.getContext('2d');
+    const saved = arena;
+    arena = { left: M, top: M, right: M + ROOM_W, bottom: M + ROOM_H };
+    renderPlazaFloor(g);
+    arena = saved;
+    // Só a sala e o brilho da mureta: o resto fica transparente (aparece a cidade lá embaixo)
+    const keep = ROOM_WALL + 14;
+    g.globalCompositeOperation = 'destination-in';
+    g.shadowBlur = 0;
+    g.fillStyle = '#000'; // opaco: o que estava antes era um degradê transparente e apagava tudo
+    g.fillRect(M - keep, M - keep, ROOM_W + keep * 2, ROOM_H + keep * 2);
+    return canvasRoom;
+}
+
+// Cidade vista de cima, lá embaixo: quarteirões escuros com janelas e letreiros acesos (repete como textura)
+function makeCityVoid() {
+    const size = 512;
+    const c = document.createElement('canvas');
+    c.width = c.height = size;
+    const g = c.getContext('2d');
+    const r = seeded(77);
+    g.fillStyle = '#04020a';
+    g.fillRect(0, 0, size, size);
+    for (let i = 0; i < 28; i++) {
+        const x = r() * size, y = r() * size, w = 30 + r() * 70, h = 30 + r() * 70;
+        g.fillStyle = `rgba(${20 + r() * 20}, ${14 + r() * 14}, ${40 + r() * 30}, 0.9)`;
+        g.fillRect(x, y, w, h);
+        for (let k = 0; k < 8; k++) {
+            const color = ['255, 77, 255', '0, 255, 255', '255, 210, 63'][Math.floor(r() * 3)];
+            g.fillStyle = `rgba(${color}, ${0.15 + r() * 0.3})`;
+            g.fillRect(x + r() * (w - 4), y + r() * (h - 4), 3, 3);
+        }
+    }
+    // ruas com faróis
+    g.strokeStyle = 'rgba(255, 180, 90, 0.08)';
+    g.lineWidth = 6;
+    for (let k = 0; k < 4; k++) { const y = r() * size; g.beginPath(); g.moveTo(0, y); g.lineTo(size, y); g.stroke(); }
+    return c;
+}
+
+// --- Barra de cima e camadas por cima ---
 function updateDistrictBar() {
     const d = district;
     if (!d || !d.bar) return;
-    const mobs = fighters.filter(f => f.isMob && alive(f)).length + d.spawns.length;
+    const left = d.rooms.filter(r => !r.cleared).length;
+    const mobs = fighters.filter(f => f.isMob && alive(f)).length + d.spawns.length + d.groups.reduce((n, g) => n + g.length, 0);
     const text = d.phase === 'fight'
-        ? `🏙️ DISTRITO ZERO · SALA ${d.room} · ONDA ${Math.max(1, d.wave)}/${d.waves} · ${mobs} inimigos · ${d.kills} derrotados`
-        : `🏙️ DISTRITO ZERO · SALA ${d.room} LIMPA · vá até a porta aberta ▶`;
+        ? `🏙️ ANDAR ${d.floor} · ${d.current.type === 'final' ? 'SALA FINAL' : 'SALA EM LUTA'} · ONDA ${Math.max(1, d.wave)}/${d.waves} · ${mobs} inimigos`
+        : d.phase === 'floorClear'
+            ? `🏙️ ANDAR ${d.floor} LIMPO · entrem no portal da sala final`
+            : `🏙️ ANDAR ${d.floor} · ${left} salas para limpar · ${d.kills} inimigos derrotados`;
     if (text !== d.barText) { d.bar.innerText = text; d.barText = text; }
 }
 
-// No chão (antes dos lutadores): portas e avisos de onde os inimigos vão nascer
+// No chão (antes dos lutadores): avisos de onde os inimigos vão nascer
 function drawDistrictGround() {
     const d = district;
     if (!d) return;
-    drawDistrictDoor(d.entry, false, true);
-    drawDistrictDoor(d.exit, d.doorOpen, false);
+    for (const c of d.capsules) drawCapsule(c);
     const t = d.steps;
     for (const s of d.spawns) {
         const k = 1 - Math.min(1, s.t / ROOM_SPAWN_WARN);
@@ -305,47 +865,7 @@ function drawDistrictGround() {
     }
 }
 
-// Porta na parede: trancada (grade vermelha) ou aberta (passagem ciano com setas)
-function drawDistrictDoor(side, open, entry) {
-    const horizontal = side === 'top' || side === 'bottom';
-    const c = doorSpot(side);
-    const w = horizontal ? DOOR_HALF * 2 : 22, h = horizontal ? 22 : DOOR_HALF * 2;
-    const x = c.x - w / 2 + (side === 'left' ? -12 : side === 'right' ? 12 : 0);
-    const y = c.y - h / 2 + (side === 'top' ? -12 : side === 'bottom' ? 12 : 0);
-    ctx.save();
-    ctx.fillStyle = '#05030c';
-    ctx.fillRect(x, y, w, h);
-    if (open) {
-        const pulse = 0.5 + 0.5 * Math.sin(district.steps * 0.15);
-        ctx.fillStyle = `rgba(63, 246, 255, ${0.25 + 0.25 * pulse})`;
-        ctx.fillRect(x, y, w, h);
-        ctx.strokeStyle = '#3ff6ff';
-        ctx.lineWidth = 3;
-        ctx.strokeRect(x, y, w, h);
-        // Setas apontando para fora
-        ctx.fillStyle = '#ffffff';
-        ctx.globalAlpha = 0.6 + 0.4 * pulse;
-        ctx.font = 'bold 16px Orbitron, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText({ right: '▶', left: '◀', top: '▲', bottom: '▼' }[side], c.x, c.y);
-    } else {
-        ctx.strokeStyle = entry ? '#4a4a66' : '#ff3b6b';
-        ctx.lineWidth = 3;
-        ctx.strokeRect(x, y, w, h);
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        // Grade
-        for (let i = 1; i < 5; i++) {
-            if (horizontal) { ctx.moveTo(x + (w * i) / 5, y); ctx.lineTo(x + (w * i) / 5, y + h); }
-            else { ctx.moveTo(x, y + (h * i) / 5); ctx.lineTo(x + w, y + (h * i) / 5); }
-        }
-        ctx.stroke();
-    }
-    ctx.restore();
-}
-
-// Por cima de tudo: cargas de dash embaixo de cada jogador e o escurecer entre as salas
+// Por cima de tudo: cargas de dash, minimapa e o escurecer entre os andares
 function drawDistrictOverlay() {
     const d = district;
     if (!d) return;
@@ -360,6 +880,7 @@ function drawDistrictOverlay() {
             ctx.fillRect(f.x - 14 + i * 16, f.y + 11, 12 * (full ? 1 : part), 2);
         }
     }
+    drawMinimap();
     if (d.fade > 0) {
         ctx.save();
         ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -367,4 +888,48 @@ function drawDistrictOverlay() {
         ctx.fillRect(0, 0, canvasWidth, canvasHeight);
         ctx.restore();
     }
+}
+
+// Minimapa no canto de cima, à direita: salas já vistas e as vizinhas delas, passarelas e os jogadores
+function drawMinimap() {
+    const d = district;
+    const cell = Math.round(Math.min(60, canvasWidth * 0.045));
+    const w = cell * FLOOR_COLS, h = Math.round(cell * FLOOR_ROWS * (CELL_Y / CELL_X) * 1.25);
+    const x0 = canvasWidth - w - 16, y0 = 16;
+    const sx = w / (FLOOR_COLS * CELL_X), sy = h / (FLOOR_ROWS * CELL_Y);
+    const mx = x => x0 + (x - FLOOR_MARGIN + (CELL_X - ROOM_W) / 2) * sx;
+    const my = y => y0 + (y - FLOOR_MARGIN + (CELL_Y - ROOM_H) / 2) * sy;
+    const known = r => r.visited || r.links.some(c => (c.a === r ? c.b : c.a).visited);
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = 'rgba(8, 6, 20, 0.75)';
+    ctx.fillRect(x0 - 8, y0 - 8, w + 16, h + 16);
+    ctx.strokeStyle = 'rgba(255, 179, 71, 0.6)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x0 - 8, y0 - 8, w + 16, h + 16);
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = 'rgba(63, 246, 255, 0.5)';
+    for (const c of d.corridors) {
+        if (!c.a.visited && !c.b.visited) continue;
+        ctx.beginPath(); ctx.moveTo(mx(c.a.cx), my(c.a.cy)); ctx.lineTo(mx(c.b.cx), my(c.b.cy)); ctx.stroke();
+    }
+    for (const r of d.rooms) {
+        if (!known(r)) continue;
+        const rx = mx(r.x0), ry = my(r.y0), rw = ROOM_W * sx, rh = ROOM_H * sy;
+        ctx.fillStyle = r === d.current ? '#3ff6ff' : r.cleared ? '#4a4f6a' : r.visited ? '#ff3b6b' : 'rgba(80, 80, 110, 0.5)';
+        ctx.fillRect(rx, ry, rw, rh);
+        if (r.type === 'final') {
+            ctx.fillStyle = d.portal ? '#ffd23f' : '#ffb347';
+            ctx.font = `bold ${Math.round(rh * 0.7)}px sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(d.portal ? '◎' : '☠', rx + rw / 2, ry + rh / 2 + 1);
+        }
+    }
+    for (const f of fighters) {
+        if (f.isMob || !alive(f)) continue;
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(mx(f.x), my(f.y), 3, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
 }
