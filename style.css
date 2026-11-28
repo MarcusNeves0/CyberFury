@@ -462,6 +462,41 @@ body {
 .home-option.home-boss { --home-color: #ff3b3b; }
 .home-option.home-district { --home-color: #ffb347; }
 
+/* Barra de vida da elite do Distrito Zero: logo abaixo da barra da sala */
+.training-bar.elite-bar {
+    top: 46px;
+    bottom: auto;
+    gap: 10px;
+    border-color: #ff8a2a;
+}
+.elite-name { color: #ffb347; font-weight: bold; }
+.elite-mods { display: flex; gap: 4px; }
+.elite-mod {
+    color: var(--mod-color);
+    border: 1px solid var(--mod-color);
+    border-radius: 4px;
+    padding: 1px 6px;
+    font-size: 10px;
+}
+.elite-hp {
+    position: relative;
+    width: 260px;
+    height: 10px;
+    background: rgba(0, 0, 0, 0.6);
+    border: 1px solid #ff8a2a;
+}
+.elite-hp-fill {
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    background: linear-gradient(90deg, #ff3b3b, #ff8a2a);
+}
+.elite-armor-fill {
+    position: absolute;
+    left: 0; bottom: 0;
+    height: 3px;
+    background: #cfd6e2;
+}
+
 /* Barra do Distrito Zero: sala, onda e inimigos, no alto da arena */
 .training-bar.district-bar {
     top: 10px;

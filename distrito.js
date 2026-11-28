@@ -87,7 +87,7 @@ function resetDistrict() {
 // --- Geração do andar ---
 // Cresce a partir da sala inicial, sempre ligando a sala nova a uma vizinha que já existe (árvore), e às vezes
 // fecha um ciclo. A sala final é a mais distante (em passarelas) da inicial.
-function generateFloor(count) {
+function generateFloor(count, floorN = 1) {
     const key = (x, y) => `${x},${y}`;
     const start = { gx: Math.floor(Math.random() * FLOOR_COLS), gy: Math.floor(Math.random() * FLOOR_ROWS) };
     const cells = new Map([[key(start.gx, start.gy), start]]);
@@ -131,6 +131,12 @@ function generateFloor(count) {
         const room = spare.shift();
         if (room && rooms.filter(r => r.type === 'combat').length > 2) room.type = special;
     }
+    // Elite: uma por andar (duas a partir do andar 3), de preferência fora do caminho principal
+    const eliteSpare = rooms.filter(r => r.type === 'combat').sort((a, b) => (mainPath.has(a) - mainPath.has(b)) || (Math.random() - 0.5));
+    for (let i = 0; i < (floorN >= 3 ? 2 : 1); i++) {
+        const room = eliteSpare.shift();
+        if (room && rooms.filter(r => r.type === 'combat').length > 1) room.type = 'elite';
+    }
     // Passagens extras entre salas vizinhas (55%): o andar ganha voltas e atalhos. A final, a loja e a clínica
     // ficam com uma entrada só (o fim do caminho e os desvios que valem procurar).
     const deadEnd = r => r.type === 'final' || r.type === 'shop' || r.type === 'clinic';
@@ -146,6 +152,7 @@ function generateFloor(count) {
         const size = r.type === 'final' ? ROOM_SIZES.large
             : r.type === 'start' ? ROOM_SIZES.medium
             : r.type === 'shop' || r.type === 'clinic' ? ROOM_SIZES.small
+            : r.type === 'elite' ? (Math.random() < 0.5 ? ROOM_SIZES.medium : ROOM_SIZES.large)
             : [ROOM_SIZES.small, ROOM_SIZES.medium, ROOM_SIZES.large][Math.floor(Math.random() * 3)];
         r.w = size.w;
         r.h = size.h;
@@ -159,7 +166,7 @@ function generateFloor(count) {
         r.cy = ccy;
         r.links = [];
         r.visited = false;
-        r.cleared = r.type !== 'combat' && r.type !== 'final'; // loja, clínica e início não têm luta
+        r.cleared = r.type === 'start' || r.type === 'shop' || r.type === 'clinic'; // salas sem luta
         r.cache = null;
     }
     const corridors = links.map(([a, b]) => {
@@ -185,7 +192,7 @@ const NEON_PIECES = { plaza: ['tree', 'box', 'box'], rooftop: ['watertank', 'ac'
 const ROOM_PATTERNS = ['scatter', 'ring', 'lanes', 'islands', 'mirror'];
 
 function furnishRoom(room) {
-    if (room.type !== 'combat' && room.type !== 'final') return [];
+    if (room.type !== 'combat' && room.type !== 'final' && room.type !== 'elite') return [];
     const pieces = NEON_PIECES[room.style];
     const pick = () => pieces[Math.floor(Math.random() * pieces.length)];
     const { x0, y0, w, h, cx, cy } = room;
@@ -250,7 +257,7 @@ function startFloor(n) {
     const d = district;
     d.floor = n;
     const count = Math.min(FLOOR_MAX_ROOMS, FLOOR_MIN_ROOMS - 1 + n); // 7 salas no andar 1, uma a mais por andar
-    Object.assign(d, generateFloor(count));
+    Object.assign(d, generateFloor(count, n));
     d.walkable = null; // área andável do andar novo (montada no primeiro uso)
     // O que o setupArena faria, mas para o andar inteiro
     mapId = 'plaza';
@@ -275,6 +282,10 @@ function startFloor(n) {
     d.portal = null;
     d.capsules = [];
     d.chips = [];
+    d.blasts = [];
+    d.toxic = [];
+    d.elite = null;
+    removeEliteBar();
     d.groups = [];
     if (d.credits === undefined) d.credits = 0; // o caixa passa de um andar para o outro
     setupStations();
@@ -318,6 +329,8 @@ function updateDistrict() {
     updateDashes();
     updateCapsules();
     updateChips();
+    updateEliteHazards();
+    if (d.steps % 3 === 0) updateEliteBar();
     // Inimigos que já terminaram de cair saem da lista
     if (d.steps % 30 === 0) fighters = fighters.filter(f => !(f.isMob && f.isDead && f.deathTimer <= 0));
 
@@ -348,6 +361,7 @@ function updateDistrict() {
         // Avisos no chão viram inimigos
         for (const s of d.spawns) {
             if (--s.t > 0) continue;
+            if (s.elite) { spawnElite(s); continue; }
             fighters.push(new DistrictEnemy(s.kind, s.x, s.y, d.scale));
             for (let i = 0; i < 6; i++) particles.push(new Particle(s.x + (Math.random() - 0.5) * 24, s.y - 4, '#ff3b6b', 0, { x: (Math.random() - 0.5) * 2, y: -1 - Math.random() * 2 }));
         }
@@ -355,6 +369,7 @@ function updateDistrict() {
         const mobs = fighters.filter(f => f.isMob && alive(f)).length;
         if (!d.spawns.length && d.delay <= 0) {
             // Próximo grupo da onda: quando sobrar pouca gente de pé (ou depois de um tempo)
+            updateEliteFight();
             if (d.groups.length) {
                 if (--d.groupTimer <= 0 || mobs <= WAVE_GROUP_ALIVE) releaseGroup();
             } else if (d.wave < d.waves && mobs <= Math.floor(d.waveSize * WAVE_NEXT_AT)) spawnWave();
@@ -390,6 +405,11 @@ function lockRoom(room, entrant) {
     d.groups = [];
     d.delay = ROOM_INTRO;
     sfx.play('defense_break');
+    if (room.type === 'elite') {
+        startEliteFight(room, humans);
+        announcer.call('ELITE!', { color: '#ffb347', priority: 3, sub: ELITE_TYPES[ELITE_BY_STYLE[room.style] || 'abomination'].name.toUpperCase() });
+        return;
+    }
     announcer.call(final ? 'FINAL ROOM!' : 'LOCKED!', { color: final ? '#ffb347' : '#ff3b6b', priority: 2 });
 }
 
@@ -517,6 +537,7 @@ function districtOnKill(mob, killer) {
     d.kills++;
     if (killer && !killer.isMob && alive(killer)) killer.energy = Math.min(killer.maxEnergy, killer.energy + ROOM_KILL_ENERGY);
     dropChips(mob);
+    if (mob.isElite) onEliteDown(mob);
     // Cápsula de vida: sorte, ou garantida depois de muitos abates sem nenhuma
     d.sinceCapsule = (d.sinceCapsule || 0) + 1;
     if (Math.random() < CAPSULE_CHANCE || d.sinceCapsule >= CAPSULE_PITY) {
@@ -538,7 +559,7 @@ function updateCapsules() {
         if (!near) continue;
         const dist = Math.hypot(near.x - c.x, near.y - c.y);
         if (dist < 24) {
-            near.heal(near.maxHealth * CAPSULE_HEAL, null);
+            near.heal(near.maxHealth * (c.heal || CAPSULE_HEAL), null);
             sfx.play('heal');
             for (let i = 0; i < 10; i++) particles.push(new Particle(near.x + (Math.random() - 0.5) * 20, near.chestY + (Math.random() - 0.5) * 20, '#6dff8a', 0, { x: (Math.random() - 0.5) * 2, y: -1 - Math.random() * 2 }));
             c.life = 0;
@@ -557,6 +578,12 @@ function drawCapsule(c) {
     const lift = c.hop < 16 ? Math.sin((c.hop / 16) * Math.PI) * 14 : 4 + Math.sin(c.hop * 0.1) * 2;
     const x = c.x, y = c.y - 10 - lift;
     ctx.save();
+    if (c.big) {
+        // cápsula grande da elite: o dobro do tamanho
+        ctx.translate(x, y);
+        ctx.scale(1.8, 1.8);
+        ctx.translate(-x, -y);
+    }
     ctx.fillStyle = 'rgba(5, 0, 15, 0.45)';
     ctx.beginPath(); ctx.ellipse(c.x, c.y, 8, 3, 0, 0, Math.PI * 2); ctx.fill();
     const glow = ctx.createRadialGradient(x, y, 2, x, y, 20);
@@ -933,7 +960,7 @@ function updateDistrictBar() {
     const cash = `💰 ${d.credits}¢`;
     const mobs = fighters.filter(f => f.isMob && alive(f)).length + d.spawns.length + d.groups.reduce((n, g) => n + g.length, 0);
     const text = d.phase === 'fight'
-        ? `🏙️ ANDAR ${d.floor} · ${d.current.type === 'final' ? 'SALA FINAL' : 'SALA EM LUTA'} · ONDA ${Math.max(1, d.wave)}/${d.waves} · ${mobs} inimigos · ${cash}`
+        ? `🏙️ ANDAR ${d.floor} · ${d.current.type === 'final' ? 'SALA FINAL' : d.current.type === 'elite' ? 'SALA DE ELITE' : 'SALA EM LUTA'} · ONDA ${Math.max(1, d.wave)}/${d.waves} · ${mobs} inimigos · ${cash}`
         : d.phase === 'floorClear'
             ? `🏙️ ANDAR ${d.floor} LIMPO · entrem no portal da sala final · ${cash}`
             : `🏙️ ANDAR ${d.floor} · ${left} salas para limpar · ${d.kills} inimigos derrotados · ${cash}`;
@@ -945,6 +972,8 @@ function drawDistrictGround() {
     const d = district;
     if (!d) return;
     drawStations();
+    drawEliteHazards();
+    for (const f of fighters) if (f.isElite && !f.isDead) f.drawWarnings();
     for (const c of d.chips) drawChip(c);
     for (const c of d.capsules) drawCapsule(c);
     const t = d.steps;
@@ -1039,6 +1068,7 @@ function drawMinimap() {
             : r.cleared ? { fill: 'rgba(109, 255, 138, 0.28)', line: '#6dff8a', mark: r.type === 'start' ? '⌂' : '✓', color: '#c8ffd4' }
             : { fill: 'rgba(60, 60, 90, 0.5)', line: '#7a7a9a', mark: '?', color: '#9a9ab8', dashed: true };
         if (r.type === 'final') Object.assign(look, { mark: d.portal ? '◎' : '☠', color: d.portal ? '#ffd23f' : '#ffb347' });
+        if (r.type === 'elite' && !r.cleared && !fighting) Object.assign(look, { fill: 'rgba(255, 140, 40, 0.3)', line: '#ffb347', mark: '💀', color: '#ffb347', dashed: !r.visited });
         if (r.type === 'shop') Object.assign(look, { fill: 'rgba(255, 210, 63, 0.25)', line: '#ffd23f', mark: '$', color: '#ffe9a0', dashed: !r.visited });
         if (r.type === 'clinic') {
             const used = d.stations && d.stations.some(s => s.room === r && s.used);
@@ -1317,4 +1347,181 @@ function drawPrompt(x, y, title, desc) {
     ctx.fillStyle = '#c8c8d8';
     ctx.fillText(desc, x, y + 10);
     ctx.restore();
+}
+
+// =====================================================================
+// Sala de elite
+// =====================================================================
+// Uma por andar (duas a partir do andar 3), de preferência num galho lateral. Ao entrar, as barreiras fecham e
+// a elite do estilo da sala surge no meio (Abominação na Praça, Sentinela no Telhado) com uma escolta pequena;
+// com metade da vida ela chama mais um grupo. A barra de vida dela fica no alto da tela. Ao cair, solta uma
+// cápsula grande (cura 30%) e um monte de créditos.
+const ELITE_ESCORT = 3;          // inimigos comuns junto (mais 2 por jogador a mais)
+const ELITE_CALL_AT = 0.5;       // com metade da vida, chama mais um grupo
+const ELITE_REWARD_CREDITS = [30, 40];
+const BIG_CAPSULE_HEAL = 0.3;
+const TOXIC_RADIUS = 70, TOXIC_LIFE = 360, TOXIC_TICK = 20, TOXIC_DAMAGE = 6;
+const ELITE_EXPLOSION = { radius: 140, warn: 60, damage: 40 };
+
+// Começo da luta numa sala de elite (chamado pelo lockRoom)
+function startEliteFight(room, humans) {
+    const d = district;
+    const kind = ELITE_BY_STYLE[room.style] || 'abomination';
+    const ids = Object.keys(ELITE_MODIFIERS).sort(() => Math.random() - 0.5);
+    const mods = ids.slice(0, d.floor >= 3 ? 2 : 1);
+    d.waves = 1;
+    d.wave = 1;
+    d.waveSize = ELITE_ESCORT + 2 * (humans - 1);
+    d.groups = [Array.from({ length: d.waveSize }, () => (Math.random() < d.robotShare ? 'minirobot' : 'zombie'))];
+    d.spawns = [{ x: room.cx, y: room.cy - 30, kind, elite: true, mods, t: ROOM_SPAWN_WARN + 20 }];
+    d.eliteCalled = false;
+    d.elite = null;
+}
+
+// O aviso no chão virou a elite
+function spawnElite(s) {
+    const d = district;
+    const humans = fighters.filter(f => !f.isMob).length;
+    const e = new EliteEnemy(s.kind, s.x, s.y, d.scale, s.mods, humans);
+    fighters.push(e);
+    d.elite = e;
+    screenShake = Math.max(screenShake, 8);
+    sfx.play('boss_roar');
+    buildEliteBar(e);
+}
+
+// Durante a luta: com metade da vida, a elite chama reforço
+function updateEliteFight() {
+    const d = district;
+    const e = d.elite;
+    if (!e || e.isDead || d.eliteCalled || e.health > e.maxHealth * ELITE_CALL_AT) return;
+    d.eliteCalled = true;
+    d.groups.push(Array.from({ length: 4 }, () => (Math.random() < d.robotShare ? 'minirobot' : 'zombie')));
+    releaseGroup();
+    floatingTexts.push(new FloatingText(e.x, e.y - e.height - 10, 'REFORÇOS!', '#ff3b6b'));
+}
+
+// A elite caiu: recompensa (e, se for Explosiva, a última explosão)
+function onEliteDown(e) {
+    const d = district;
+    if (e.mods.includes('explosive')) addEliteBlast(e.x, e.y, ELITE_EXPLOSION.radius, ELITE_EXPLOSION.warn, ELITE_EXPLOSION.damage, null, '#ff8a2a');
+    const a = Math.random() * Math.PI * 2;
+    d.capsules.push({ x: e.x, y: e.y, vx: Math.cos(a) * 2, vy: Math.sin(a), life: CAPSULE_LIFE * 2, hop: 0, heal: BIG_CAPSULE_HEAL, big: true });
+    const credits = ELITE_REWARD_CREDITS[0] + Math.floor(Math.random() * (ELITE_REWARD_CREDITS[1] - ELITE_REWARD_CREDITS[0] + 1));
+    for (let i = 0; i < credits; i++) {
+        const b = Math.random() * Math.PI * 2, sp = 2 + Math.random() * 4;
+        d.chips.push({ x: e.x, y: e.y, vx: Math.cos(b) * sp, vy: Math.sin(b) * sp * 0.6, life: CHIP_LIFE, hop: Math.floor(Math.random() * 6) });
+    }
+    announcer.call('ELITE DOWN!', { color: '#ffd23f', priority: 3, sub: e.name.toUpperCase() });
+    removeEliteBar();
+    d.elite = null;
+}
+
+// --- Perigos que a elite deixa: explosões marcadas no chão (mísseis, Explosiva) e a poça tóxica ---
+function addEliteBlast(x, y, radius, warn, damage, source, color) {
+    const d = district;
+    if (!d) return;
+    x = Math.max(arena.left, Math.min(arena.right, x));
+    y = Math.max(arena.top, Math.min(arena.bottom, y));
+    d.blasts.push({ x, y, radius, t: warn, max: warn, damage, source, color, boom: 0 });
+}
+
+function addToxicPool(x, y) {
+    const d = district;
+    if (d) d.toxic.push({ x, y, life: TOXIC_LIFE });
+}
+
+function updateEliteHazards() {
+    const d = district;
+    for (const b of d.blasts) {
+        if (b.boom > 0) { b.boom--; continue; }
+        if (--b.t > 0) continue;
+        b.boom = 14;
+        for (const p of fighters) {
+            if (p.isMob || !alive(p) || Math.hypot(p.x - b.x, (p.y - b.y) * 1.6) > b.radius + p.radius) continue;
+            const defended = p.takeDamage(Math.round(b.damage), { sound: 'hit_heavy' }, b.source && alive(b.source) ? b.source : null);
+            if (!defended) p.push(directionTo(b, p), 6);
+        }
+        screenShake = Math.max(screenShake, 6);
+        sfx.play('explosion');
+        for (let i = 0; i < 14; i++) particles.push(new Particle(b.x + (Math.random() - 0.5) * 30, b.y - 10, i % 2 ? b.color : '#fff1c0', 0, { x: (Math.random() - 0.5) * 6, y: -Math.random() * 4 }));
+    }
+    d.blasts = d.blasts.filter(b => b.t > 0 || b.boom > 0);
+    for (const pool of d.toxic) {
+        pool.life--;
+        for (const p of fighters) {
+            if (p.isMob || !alive(p) || Math.hypot(p.x - pool.x, (p.y - pool.y) * 2.2) > TOXIC_RADIUS) continue;
+            p.slowTimer = Math.max(p.slowTimer, 10); // gruda: anda devagar
+            if (pool.life % TOXIC_TICK === 0) p.loseHealth(TOXIC_DAMAGE, null);
+        }
+    }
+    d.toxic = d.toxic.filter(p => p.life > 0);
+}
+
+function drawEliteHazards() {
+    const d = district;
+    const t = d.steps;
+    for (const pool of d.toxic) {
+        const fade = Math.min(1, pool.life / 40);
+        ctx.save();
+        ctx.globalAlpha = fade;
+        ctx.fillStyle = 'rgba(90, 200, 60, 0.35)';
+        ctx.beginPath(); ctx.ellipse(pool.x, pool.y, TOXIC_RADIUS, TOXIC_RADIUS * 0.45, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(160, 255, 90, 0.5)';
+        for (let i = 0; i < 4; i++) {
+            const a = t * 0.03 + i * 1.6;
+            ctx.beginPath(); ctx.arc(pool.x + Math.cos(a) * 34, pool.y + Math.sin(a) * 12, 3 + (i % 2), 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
+    }
+    for (const b of d.blasts) {
+        ctx.save();
+        if (b.boom > 0) {
+            const k = 1 - b.boom / 14;
+            ctx.globalAlpha = 1 - k;
+            ctx.fillStyle = b.color;
+            ctx.beginPath(); ctx.ellipse(b.x, b.y, b.radius * (0.6 + 0.5 * k), b.radius * 0.45 * (0.6 + 0.5 * k), 0, 0, Math.PI * 2); ctx.fill();
+        } else {
+            const k = 1 - b.t / b.max;
+            ctx.strokeStyle = hexAlpha(b.color, 0.85);
+            ctx.fillStyle = hexAlpha(b.color, 0.12);
+            ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.ellipse(b.x, b.y, b.radius, b.radius * 0.45, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = hexAlpha(b.color, 0.35);
+            ctx.beginPath(); ctx.ellipse(b.x, b.y, b.radius * k, b.radius * 0.45 * k, 0, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
+    }
+}
+
+// --- Barra de vida da elite, no alto da tela ---
+function buildEliteBar(e) {
+    removeEliteBar();
+    const bar = makeEl('div', 'training-bar elite-bar', document.getElementById('game-container'));
+    const name = makeEl('span', 'elite-name', bar);
+    name.innerText = `💀 ${e.name.toUpperCase()}`;
+    const mods = makeEl('span', 'elite-mods', bar);
+    e.mods.forEach(id => {
+        const tag = makeEl('span', 'elite-mod', mods);
+        tag.innerText = ELITE_MODIFIERS[id].name;
+        tag.title = ELITE_MODIFIERS[id].desc;
+        tag.style.setProperty('--mod-color', ELITE_MODIFIERS[id].color);
+    });
+    const hp = makeEl('div', 'elite-hp', bar);
+    const fill = makeEl('div', 'elite-hp-fill', hp);
+    const armor = makeEl('div', 'elite-armor-fill', hp);
+    district.eliteBar = { bar, fill, armor };
+}
+
+function updateEliteBar() {
+    const d = district;
+    const b = d.eliteBar, e = d.elite;
+    if (!b || !e) return;
+    setIfChanged(b.fill.style, 'width', `${Math.max(0, e.health / e.maxHealth) * 100}%`);
+    setIfChanged(b.armor.style, 'width', `${Math.max(0, e.armor / (e.maxHealth * 0.25)) * 100}%`);
+}
+
+function removeEliteBar() {
+    const d = district;
+    if (d && d.eliteBar) { d.eliteBar.bar.remove(); d.eliteBar = null; }
 }
