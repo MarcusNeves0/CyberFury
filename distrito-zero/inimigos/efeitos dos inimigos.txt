@@ -1,0 +1,8 @@
+Debuffs
+		Fear: afasta o player e causa lentidão e para de atacar enquanto se afasta
+		Poison: veneno que tira 4% atual a cada 2 segundos durante 10 segundos e diminui o dano em 25%
+		Weakness: diminui 30% do dano inicial e aumenta em 5% a cada vez que tomar novamente no intervalo de 5 segundos mesmo que o anterior tenha sido retirado
+		Blind: cegueira e não consegue acertar o alvo caso a arma não seja target
+		Stun: alvo fica stunado, parado no lugar sem poder executar nada -- no multiplayer o stun pode causar o efeito Traidor, onde o alvo começa a atacar os aliados
+		Burned: toma 2% da vida máxima como dano a cada 3 segundos que durar, duração basica e máxima é 9 segundos, não stacka se aplicar de novo apenas reseta
+		Radiação: cada stack faz você tomar 2% da vida máxima como dano a cada 2 segundos, e cria uma area ao redor que causa 3% da vida máxima a quem ficar

@@ -1,0 +1,8 @@
+a pessoa pode escolher um pet antes de entrar na run
+
+mecha duck (um pato cibernético, que consegue hackear balas inimigas e fazer elas errarem)
+sand cat (joga areia nos inimigos e deixa eles cegos)
+sharker (um tubarão que joga agua nos inimigos, eletricidade causa mais dano (deve ter mais coisa util))
+001100 (um drone, quero um nome legal em binario pra ele, ele atira nos inimigos)
+dragão (joga bolas de fogo nos inimigos)
+ball (fica quicando nos inimigos, causa pouco dano mas não para de rebater)

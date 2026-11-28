@@ -1,0 +1,315 @@
+# 🏙️ Distrito Zero — documento de design
+
+Modo hack and slash cooperativo do Cybernetic Fury. É um modo novo, ao lado de Solo, Multiplayer e Boss Battle: os outros modos continuam como estão.
+
+> **Status:** em planejamento. Nada disto está no jogo ainda.
+> As anotações originais de cada parte estão na pasta [`distrito-zero/`](distrito-zero/) (power-ups, inimigos, mapas, chefes e pets).
+
+---
+
+## 1. A ideia
+
+O Distrito Zero é um bairro de Neo-Cidade que as corporações abandonaram e as gangues tomaram. No meio dele funciona um **simulador corrompido**: quem entra é jogado de mundo em mundo (cidade neon, praia, selva, deserto, lua...) e precisa limpar cada um, sala por sala, montando um **kit de cibernéticas** pelo caminho, até chegar ao chefe de cada mundo. No último andar, a **Deepnet**, a simulação se desfaz.
+
+> O simulador é o que amarra os biomas naturais (praia, selva, deserto, lua) ao mundo cyberpunk do jogo.
+
+**Pilares:**
+1. **Combate gostoso contra muitos inimigos:** pancada com peso, inimigos voando, dash para escapar.
+2. **Cada partida é diferente:** andares gerados na hora, cartas sorteadas e mundos variados.
+3. **Melhor junto:** cooperativo no mesmo computador (teclado, controle ou celular), com um aliado revivendo o outro.
+4. **A cara do Cybernetic Fury:** os 28 lutadores, neon, locutor, pixelfx e mecânicas que já existem reaproveitadas.
+
+---
+
+## 2. Estrutura de uma partida
+
+| | |
+|---|---|
+| Duração | 20 a 30 minutos |
+| Andares | 4 a 5 mundos sorteados entre os biomas, com chefe no fim de cada um; a Deepnet é sempre o último |
+| Salas por andar | 6 a 10, mais corredores |
+| Antes de começar | escolha do lutador e do **pet** |
+| Fim da partida | vencer o chefe da Deepnet, ou todos os jogadores caídos |
+| Entre partidas | nada fica salvo: cada partida começa do zero (ver *Em aberto*) |
+
+---
+
+## 3. O mapa: salas e corredores
+
+- **Planta do andar:** salas numa grade, ligadas por **corredores**. A aparência do corredor muda com o mundo: passarela neon na cidade, ponte de madeira na montanha, cabo de dados na Deepnet.
+- **Geração:** a cada partida o jogo sorteia a planta (quais posições da grade têm sala e como elas se ligam) e preenche cada sala com um **modelo desenhado à mão**, sorteado da lista daquele mundo.
+- **Formatos de sala:** quadrada, retangular, em L, em cruz, com buraco ou pilar no meio.
+- **Portas:** ao entrar numa sala de combate, as portas fecham; ao limpar a sala, abrem.
+- **Minimapa** no canto: salas já vistas, sala atual e ícones das salas especiais.
+
+**Tipos de sala:**
+
+| Sala | O que tem |
+|---|---|
+| Início | sem inimigos, ponto de partida do andar |
+| Combate | 2 ou 3 ondas de inimigos; as portas abrem no fim |
+| Elite | um inimigo elite com escolta; ao limpar, **escolha de carta** |
+| Terminal | o "baú": **escolha de carta**, sem luta |
+| Loja | troca de créditos por cartas, vida e reroll das 3 opções |
+| Desafio (opcional) | uma regra especial (sem dash, contra o tempo...) com recompensa melhor |
+| Chefe | o chefe do mundo; ao vencer, **escolha de carta** e o portal para o próximo andar |
+
+**Regras da geração (primeira versão):**
+- O caminho do início ao chefe passa por pelo menos 4 salas de combate.
+- Há 1 terminal e 1 loja por andar, fora do caminho principal (é preciso explorar).
+- A sala do chefe fica no ponto mais distante do início.
+- Sem becos sem saída longos demais.
+
+---
+
+## 4. Mundos (biomas)
+
+| Mundo | Como é | Mecânica própria | Já existe algo parecido |
+|---|---|---|---|
+| **Neon City** | cidade cheia de outdoors, lojas e letreiros | letreiros em curto, caixas que quebram | Praça Neon e Telhado Neon |
+| **On the Beach** | praia com várias piscinas | inimigos aquáticos; os que andam em terra (tartaruga, caranguejo, peixe) saem da água | tubarão da Sina |
+| **The Jungle** | selva com árvores | cipós que bloqueiam a passagem e quebram ao levar dano | caixas de papelão, arbustos do Jardim |
+| **The Desert** | deserto | tempestades de areia que diminuem a visão | chuva e relâmpagos do Telhado |
+| **Mountain** | montanhas ligadas por pontes de madeira, quase sem chão | as salas são platôs e os corredores são as pontes; quem cai da ponte leva dano e volta para a ponte | — |
+| **Deepnet** | parte obscura da internet, destruída e cheia de bugs | glitches, chão que some e reaparece | glitch da Matriarca, fenda do Kairo |
+| **Rottenness** | mundo podre | piscinas de podridão que causam dano ao longo do tempo; mais de 4 s dentro, o jogador cai | gás do Laboratório |
+| **The Moon** | a lua, com extraterrestres | quem é derrotado fica flutuando | — |
+| **The Web** | cheio de teias de aranha | cair na teia prende: é preciso bater para sair; as aranhas reconstroem as teias e as deixam maiores | teia do Weaver |
+
+---
+
+## 5. Câmera em grupo
+
+- A câmera segue o **meio do grupo** (média da posição dos jogadores vivos).
+- Quando o grupo se espalha, a câmera **se afasta** até um limite.
+- Passou do limite, quem ficou longe é **puxado** até o grupo, com uma linha neon e um efeito de teleporte.
+- Sozinho, a câmera segue o jogador com uma pequena folga para o lado em que ele anda.
+- Só se desenha o que aparece na tela, e o chão de cada sala fica guardado em imagem (como o chão das arenas hoje).
+
+---
+
+## 6. Combate
+
+### Mira
+Automática, como hoje: golpes e ultimates vão no inimigo mais perto. Com muitos inimigos, a mira dá **prioridade a quem está à frente** do lutador (na direção em que ele anda), para não ficar virando para trás ao passar no meio de um grupo. No celular continua só o botão: a mira se resolve sozinha.
+
+### Dash (no lugar da defesa, só neste modo)
+- Vai na **direção que o jogador está segurando** (analógico, setas/WASD ou celular).
+- Parado: vai **para trás**, se afastando do inimigo mais perto.
+- **Invencível** por um instante (~0,2 s).
+- **2 cargas**, cada uma recarrega em ~1 s.
+- **Quebra o medo** (Fear) e solta da teia mais rápido.
+- No celular o botão DEFESA vira DASH; no teclado e no controle, o botão de defesa.
+
+### Peso dos golpes
+- Inimigos comuns são empurrados para longe; o golpe forte derruba.
+- Tremida na tela e congelamento curto (hit stop) nos golpes fortes e nas mortes, com limites para não cansar com 30 inimigos.
+
+### Os 28 lutadores neste modo
+Os kits foram feitos para duelo (um alvo de cada vez). Neste modo eles recebem **ajustes próprios**, numa tabela separada, **sem mexer no equilíbrio do PvP**:
+- A ultimate carrega também ao **derrotar inimigos**.
+- Quem só acerta um alvo ganha alcance ou área (ex.: Spark, Nyx).
+- Quem já acerta vários pode precisar de um pouco menos de dano (ex.: Bershow, Tessa).
+- Healers curam o grupo e ganham algum ataque em área.
+- A tabela é ajustada com lutas simuladas, como já fazemos no PvP.
+
+---
+
+## 7. Cartas de cibernética (a progressão)
+
+O jogador monta um **kit de até 6 cartas** (cada carta é uma cibernética). As cartas **acompanham a partida inteira**, de um mundo para o outro, e quem cai e é revivido **mantém** o kit.
+
+### Como se ganha
+Ao vencer um chefe, limpar uma sala de elite ou usar um terminal, aparecem **3 cartas** e o jogador escolhe uma. A loja também vende cartas.
+
+### Como sobem de nível
+- **Pegando de novo:** se a carta oferecida já está no kit, escolhê-la **sobe o nível** dela.
+- **Usando:** as cartas que agem (dash, disparos, auras, teleporte) ganham XP a cada uso e sobem de nível sozinhas.
+- As passivas (roubo de vida, espinhos) só sobem pegando de novo.
+- **Kit cheio (6 cartas):** as próximas ofertas só trazem cartas do kit (para subir de nível) ou a opção de **trocar** uma.
+
+### Raridade
+- **Comum** (ciano): bônus simples.
+- **Rara** (rosa): muda um pouco o jeito de jogar.
+- **Lendária** (dourada): muda muito; inclui a carta exclusiva de cada lutador.
+
+### Primeira lista
+
+| Carta | Raridade | Efeito | Por nível |
+|---|---|---|---|
+| Roubo de Vida | comum | cura parte do dano causado | mais cura (menos em Akane, Jack e Nyx, que já roubam vida) |
+| Campo de Choque | rara | aura em volta que dá choque nos inimigos próximos | mais dano e área |
+| Campo Tóxico | rara | aura em volta que envenena (Poison) | mais área e duração |
+| Disparo Duplo | rara | **atiradores:** cada tiro sai em dobro. **Corpo a corpo:** o golpe tem um **eco** (o corte sai duas vezes) | mais disparos/ecos |
+| Dash Extra | comum | +1 carga de dash | 2 → 3 → 4 cargas |
+| Dash Cortante | rara | o dash causa dano em quem atravessa | mais dano |
+| Núcleo Criogênico | rara | chance de **congelar** o inimigo ao acertar (chefes só ficam lentos) | mais chance e tempo |
+| Salto Predador | lendária | ao derrotar um inimigo, **teleporta** para o próximo alvo (alcance limitado para não fugir da câmera do grupo) | mais alcance e dano no pouso |
+| Armadura de Espinhos | comum | devolve parte do dano recebido | mais dano refletido |
+| Bateria Reserva | lendária | ao cair, volta uma vez com 30% de vida | uma vez a mais por nível |
+
+### Lendárias de cada lutador (exemplos)
+- **Tessa:** *Linha de Fibra*: os fios passam sozinhos para os inimigos próximos.
+- **Kairo:** *Pane em Cascata*: quando um inimigo entra em pane, a corrupção se espalha para os vizinhos.
+- **Vex:** *Cronodrive Estendido*: cada inimigo derrotado no Cronodrive adiciona 0,5 s.
+- **Gear:** *Linha de Montagem*: uma torreta a mais e torretas que se consertam.
+- (uma para cada um dos 28 lutadores, a definir)
+
+### No cooperativo
+- Cada jogador escolhe a **sua** carta **ao mesmo tempo**: 3 cartas na cor de cada um.
+- Quem joga no celular vê as 3 cartas **na tela do celular** e escolhe por lá.
+- A luta fica pausada até todos escolherem.
+
+---
+
+## 8. Efeitos (debuffs)
+
+Os inimigos e os chefes aplicam efeitos nos jogadores (e algumas cartas aplicam nos inimigos).
+
+| Efeito | O que faz |
+|---|---|
+| **Fear** | afasta o jogador, deixa lento e impede de atacar enquanto ele se afasta. O dash quebra o medo. |
+| **Poison** | tira 4% da vida **atual** a cada 2 s durante 10 s e diminui o dano em 25% |
+| **Weakness** | -30% de dano; cada novo acerto em até 5 s soma mais 5%, mesmo que o anterior já tenha passado |
+| **Blind** | a **mira automática desliga**: o golpe sai para onde o lutador está virado |
+| **Stun** | parado, sem poder fazer nada. No cooperativo, pode virar **Traidor**: o atordoado passa a atacar os aliados por alguns segundos (reaproveita o hack da Matriarca) |
+| **Burned** | 2% da vida máxima a cada 3 s; dura 9 s; aplicar de novo só reinicia o tempo |
+| **Radiação** | cada acúmulo tira 2% da vida máxima a cada 2 s e cria uma área em volta que tira 3% de quem estiver perto (inclusive aliados) |
+| **Molhado** (novo) | vem da água; eletricidade causa mais dano em quem está molhado |
+
+**Regras para não frustrar:**
+- **Imunidade curta** depois de Stun e Fear (ex.: 2 s), para não ficar travado sem parar com muitos inimigos.
+- Todo efeito tem um **ícone** em cima do lutador e na HUD.
+- Chefes recebem os efeitos com duração reduzida.
+
+---
+
+## 9. Inimigos
+
+Inimigos comuns são **bem mais leves** que um lutador (IA simples, poucos estados), para caberem 30 a 40 na tela. Cada inimigo é um **molde** (o jeito de lutar) com uma **pegadinha** própria, e cada mundo tem os seus.
+
+**Moldes:**
+
+| Molde | Comportamento |
+|---|---|
+| Corredor | corre até o jogador e bate; vem em grupo |
+| Atirador | mantém distância e atira; foge quando o jogador chega perto |
+| Voador | rápido, passa por cima dos obstáculos |
+| Brutamontes | lento, muita vida, golpe em área com aviso no chão |
+| Controle | prende ou deixa lento (teia, gelo...) |
+
+**Inimigos:**
+
+| Inimigo | Molde | Pegadinha | Reaproveita |
+|---|---|---|---|
+| Zumbi | corredor | vem em grandes grupos | — |
+| Mini-Robô | atirador ou corredor | alguns têm armas | tiros dos atiradores |
+| Morcego | voador | ataques rápidos e erráticos | — |
+| Aranha | controle (e atirador) | joga teia que deixa lento e pode prender | teia do Weaver |
+| Tubarão | corredor (água) | só no mundo da praia, nada pelas piscinas | tubarão da Sina |
+| Tartaruga | brutamontes | gira e vai rebatendo nas paredes, mas toma 50% a mais de dano | bola do Coleone e do Craque |
+
+- **Elites:** versões com aura, mais vida e um efeito extra (escudo, veneno, rapidez).
+- **Ondas:** cada sala de combate tem 2 ou 3 ondas; a próxima começa quando sobram poucos inimigos da anterior.
+- **Drops:** créditos (para a loja) e, raramente, uma cápsula de vida.
+
+---
+
+## 10. Chefes
+
+| Chefe | O que faz | Mundo sugerido | Reaproveita |
+|---|---|---|---|
+| **Megashark** | tubarão em corpo de humano gigante | On the Beach | tubarão da Sina |
+| **Drakken** | dragão duplo que troca de forma na luta: **Dragomoon** (sombras: Fear e Blind, "trevas eternas") e **Dragosun** (luz: Burned e Blind, "brilho solar") | The Moon | troca de forma do Zarek |
+| **Brutus / Vulcanos** | gigante de pedra que atordoa; a segunda forma, Vulcanos, deixa rastros de lava, tem um vulcão nas costas e causa Burned, Stun e Weakness | The Desert | — |
+| **The Twins** (Tempestor e Solaris) | dois ninjas irmãos, vento e fogo, que fazem combo: o tornado de um pega o fogo do outro, dobra o dano e cresce | Neon City | tornado do Kaze, fogo do Hades |
+| **MechaMonkey** | macaco tecnológico, elétrico, que atordoa e se move muito rápido pulando nas paredes | The Jungle | — |
+| **Benedito** | velho mestre de artes marciais, rápido, desvia bem e segura alguns ataques (ensina a usar golpe forte e dash) | Mountain | defesa dos lutadores |
+| **Gatuno** | joga novelos de lã que ricocheteiam nas paredes e ficam voando pela fase (até 3), ataca com garras e mia, atordoando quem estiver perto | Neon City | bola do Coleone e do Craque |
+| **Firetress** | fênix que lança chamas, dá rasantes que deixam fogo no chão e grita, queimando quem estiver perto | The Desert | fogo do Hades |
+| **Cérbero-X** | já existe | Neon City | — |
+| **Matriarca** | já existe | Deepnet | — |
+
+### A Morte (encontro especial)
+Na **primeira vez que um jogador cai** na partida, em vez de esperar como fantasma, ele vai para um **duelo com a Morte** numa mini-arena separada. A Morte causa **222% do dano do jogador**.
+- **Vencer** revive o jogador.
+- **Vencer sem levar dano (perfect)** permite enfrentá-la de novo numa próxima queda; cada perfect na mesma partida deixa a Morte mais forte.
+- Nas quedas seguintes vale a regra normal do cooperativo (ver abaixo).
+
+---
+
+## 11. Pets
+
+Antes de entrar na partida, cada jogador escolhe um pet que o acompanha. Os pets são **pequenos e discretos**, para a tela não ficar cheia com 4 jogadores.
+
+| Pet | O que faz |
+|---|---|
+| **Mecha Duck** | pato cibernético que hackeia as balas inimigas e faz elas errarem |
+| **Sand Cat** | joga areia nos inimigos e deixa eles cegos (Blind) |
+| **Sharker** | tubarão que joga água nos inimigos (deixa **Molhado**: eletricidade causa mais dano) |
+| **BYTE** (nome provisório; outras ideias: *1010*, *B1T*, *N0DE*) | drone que atira nos inimigos |
+| **Dragão** | joga bolas de fogo nos inimigos |
+| **Ball** | fica quicando nos inimigos: pouco dano, mas não para de rebater |
+
+---
+
+## 12. Cooperativo: cair e reviver
+
+- Na **primeira queda** de cada jogador, ele enfrenta **A Morte** (seção 10).
+- Nas outras, com a vida zerada, o lutador fica **derrubado** no chão, piscando, com um contador de **15 s**.
+- Um aliado parado ao lado por **2 s** o levanta com **30% de vida**.
+- Se o contador acabar, ele vira **fantasma** (só assiste) e **volta sozinho** quando o grupo limpar a sala ou usar um terminal, com pouca vida.
+- **Todos caídos ao mesmo tempo:** fim da partida.
+- **Sozinho:** depois da Morte, só a carta *Bateria Reserva* salva da derrota.
+
+**Dificuldade por número de jogadores:** mais jogadores, mais inimigos por onda e mais vida para elites e chefes.
+
+---
+
+## 13. Telas e HUD
+
+- **Entrada:** o Distrito Zero vira um quarto card na tela inicial (ou entra dentro de Solo e Multiplayer; a decidir). O submenu escolhe de 1 a 4 jogadores e os controles; depois vem a escolha dos lutadores e dos pets.
+- **HUD de cada jogador:** compacto, com vida, ultimate, cargas de dash, ícones dos efeitos e as 6 vagas do kit (com o nível de cada carta).
+- **Minimapa** no canto, **créditos** do grupo e o **nome do mundo**.
+- **Fim da partida:** mundo alcançado, tempo, inimigos derrotados por jogador e o kit de cada um.
+- **Locutor:** chamadas novas em inglês (ex.: "ROOM CLEARED!", "ELITE!", "NEW WORLD!", "LEVEL UP!").
+
+---
+
+## 14. Técnico
+
+- **Código separado:** `distrito.js` (andares, salas, portas, câmera), `inimigos.js` (inimigos leves e ondas), `cartas.js` (lista, sorteio, níveis e efeitos), `efeitos.js` (debuffs) e `pets.js`. Os modos atuais não mudam.
+- **Mundo maior que a tela:** hoje o jogo desenha uma arena de tamanho fixo. Aqui o mundo é o andar inteiro, com a câmera do grupo e o desenho limitado ao que aparece na tela.
+- **Reaproveitar o que já existe:** teia (Weaver), tubarão (Sina), bola que rebate (Coleone e Craque), troca de forma (Zarek), hack (Matriarca), glitch (Matriarca e Kairo), tornado (Kaze), fogo (Hades).
+- **Desempenho:** inimigos leves, limite de efeitos da pixelfx ao mesmo tempo e chão de cada sala guardado em imagem. Testar num PC mais fraco.
+- **Equilíbrio:** a mesma ideia das lutas simuladas do PvP, rodando andares inteiros com a IA para medir tempo e dificuldade.
+- **Sem módulos ES:** tudo em scripts comuns, para continuar abrindo o `index.html` direto do disco.
+
+---
+
+## 15. Ordem de construção
+
+O conteúdo total (9 mundos, 8 chefes novos, inimigos, efeitos, pets e cartas) é para muitos meses. Por isso, primeiro uma **fatia pequena e completa**; depois, cada mundo novo vira uma atualização própria do jogo (mapa, inimigos e chefe).
+
+**Fatia 1: Neon City**
+1. **Uma sala de teste:** Zumbi e Mini-Robô, ondas, portas que fecham e abrem, dash e mira priorizando a frente. Já dá para jogar com os lutadores de hoje.
+2. **Andar gerado:** várias salas ligadas por corredores, câmera do grupo, minimapa e o puxão de quem fica para trás.
+3. **Cartas:** kit de 6 vagas, escolha de 1 entre 3 (no PC e no celular), níveis, terminal e sala de elite. Primeiras **10 cartas**.
+4. **Cooperativo:** derrubado, reviver, fantasma e dificuldade por número de jogadores.
+5. **Efeitos:** Stun, Poison e Burned. Inimigo Aranha (com teia).
+6. **Chefe:** Gatuno ou Benedito. **2 pets** (BYTE e Ball).
+7. **A Morte** e ajustes gerais.
+
+**Depois:** um mundo por atualização (ex.: The Web → Deepnet → Beach...), cada um com seus inimigos, chefe, efeitos e cartas novas.
+
+---
+
+## 16. Em aberto
+
+- **Brutus / Vulcanos:** quando aparece a segunda forma? (A anotação diz "caso enfrente um fire": é se o jogador estiver usando fogo, ou se o mundo anterior for de fogo?)
+- **A Morte:** o duelo vale também no modo sozinho? O que ganha quem faz perfect, além de poder enfrentá-la de novo?
+- **Ordem dos mundos:** sorteada a cada partida, ou uma sequência fixa com dificuldade crescente?
+- **Progressão entre partidas:** por enquanto nada fica salvo. Ideia para depois: vencer chefes libera cartas e pets novos.
+- **Entrada no menu:** quarto card na tela inicial, ou dentro de Solo e Multiplayer?
+- **Celular:** a escolha das cartas na tela do celular precisa de uma tela nova no `controle.html`.
+- **Nomes:** o drone (BYTE, 1010...), as lendárias de cada lutador e os inimigos de cada mundo.

@@ -1,0 +1,26 @@
+Neon city
+uma cidade cheia de outdoors, lojas, e letreiros
+
+on the beach
+uma praia, os mapas tem varias piscinas com inimigos aquáticos e os que conseguem andar em terra podem sair delas (tartaruga, carangueijo, peixe)
+
+the jungle
+uma selva, com arvores, cipós que podem ficar na frente e quebram ao levar dano
+
+the desert
+um deserto, cheio de tempestades de areia
+
+mountain
+não sei como aplicar, mas seria varias montanhas ligadas por pontes de madeira, não tem muito chão, seria so as pontes mesmo
+
+deepnet
+um mapa que se passaria dentro de uma parte obscura da internet, todo destruído e com bugs
+
+rottenness
+um mapa podre, que tem varias piscinas de podridão e que causam dano ao longo do tempo, ficar na piscina por mais de 4 segundos mata o player
+
+the moon
+um mapa na lua, com extraterrestres e quando alguém morre o corpo fica flutuando
+
+the web
+um mapa cheio de teias de aranha, ao cair nelas o player precisa ficar batendo pra sair, os inimigos do mapa (aranhas) podem reconstruir elas e ir aumentando o tamanho

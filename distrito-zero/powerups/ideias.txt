@@ -1,0 +1,12 @@
+a pessoa vai montando um kit de cartas que pode ter até 6 skills diferentes
+depois disso essas skills podem ir subindo de level conforme vão sendo usadas (cada uso dela ganha um xp e vai subindo de nivel)
+os powerups aparecem ao final de cada mapa (isso pode ser mudado)
+
+roubo de vida
+campo de choque ou veneno em volta
+arma ter mais disparos (cada tiro sai duas balas)
+dash triplo
+dano no dash
+congelar inimigos
+dar tp no próximo alvo ao matar um inimigo
+dano refletido (armadura de espinhos)

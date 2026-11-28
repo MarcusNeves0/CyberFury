@@ -1,0 +1,7 @@
+Normais (de acordo com a fase)
+		Zumbis (Melee)
+		Mini-Robos (Rantged e melee(alguns robos tem armas))
+		morcegos (melee)
+		aranhas (ranged e melee(algumas conseguem jogar teia causando lentidão e podendo deixar preso))
+		tubarões (fase aquática)
+		Tartaruga(melee, tem skill que começa a girar e vai rebatendo nas paredes, mas toma 50% a mais de dano)

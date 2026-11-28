@@ -1,0 +1,26 @@
+	megashark um tubarão em corpo de humano gigante
+	
+	Drakken(o dragão duplo, pode trocar de forma na luta para atrapalhar o player) 
+		Dragomoon - dragão das sombras, causa fear, blindness(trevas eternas)
+		Dragosun - dragão da luz, causa queimadura, blindness(brilho solar)
+
+	Brutus o gigante de pedra, causa stun
+		Vulcanos(segunda forma, caso enfrente um fire, rastros de lava e um Vulcão nas costas) causa queimadura, stun e weakness
+
+	The Twins(Tempestor e Solaris)
+		Dois ninjas irmãos: Vento e fogo, os elementos combam(Tempestor pode jogar tornados e o solarior joga o fogo, fazendo o dano duplicar e o tornado ficar maior)
+
+	MechaMonkey
+		macaco com tecnologia que causa eletricidade, stun e se move muito rapido pulando nas paredes
+
+	Benedito
+		um velho que usa artes marciais, velocidade e desvia bem, consegue segurar alguns ataques
+
+	Gatuno
+		joga bolas de novelo de lã pelo mapa que ricocheteiam na parede e ficam voando pela fase, até um total de 3, além de ter ataque de garras e miar que causa stun se ficar na área
+
+	Firetress
+		uma fenix, que lança chamas e da uma razante no mapa, que deixa rastros de fogo no chão e consegue dar um grito que causa queimaduras se ficar na area
+	
+	A morte
+		a primeira vez que o player morre ele tem a chance de enfrentar a morte, 222% do dano do player (se for perfect pode lutar novamente, cada perfect na mesma run aumenta os status da morte)
