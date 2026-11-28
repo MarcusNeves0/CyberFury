@@ -1161,7 +1161,7 @@ function specialCost(characterType) {
 // Tamanho da barra de energia: o custo da ultimate (barra cheia = pronta). O Gear guarda energia
 // para as 3 torretas, a Flora para 2 flores; o Spark só precisa de um pouco para ligar o choque.
 function maxEnergyFor(characterType) {
-    if (characterType === 'gear') return GEAR_TURRET_COST * GEAR_MAX_TURRETS;
+    if (characterType === 'gear') return GEAR_TURRET_COST * gearMaxTurrets();
     if (characterType === 'flora') return FLORA_FLOWER_COST * 2;
     if (characterType === 'spark') return 100;
     return specialCost(characterType);

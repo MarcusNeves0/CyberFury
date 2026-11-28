@@ -399,8 +399,9 @@ const GEAR_NAIL_DAMAGE = 12;
 const GEAR_TURRET_COST = 80;
 const GEAR_TURRET_COOLDOWN = 90;      // 1,5 s entre uma torreta e outra (quem limita é a energia)
 const GEAR_MAX_TURRETS = 3;           // a 4ª substitui a mais antiga
+const GEAR_MAX_TURRETS_DISTRICT = 4;  // no Distrito Zero cabem 4
+const gearMaxTurrets = () => (match.district ? GEAR_MAX_TURRETS_DISTRICT : GEAR_MAX_TURRETS);
 const TURRET_HP = 60;                 // 4 socos (ou 2 socos fortes) para quebrar
-const TURRET_DURATION = 720;          // 12 segundos
 const TURRET_RANGE = 380;
 const TURRET_DAMAGE = 8;
 const TURRET_FIRE_INTERVAL = 30;      // um tiro a cada 0,5 s

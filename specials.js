@@ -641,14 +641,14 @@ Object.assign(Fighter.prototype, {
         return turrets.filter(t => t.owner === this && !t.done);
     },
 
-    // Gear: coloca uma mini-torreta um pouco à frente (até 3; a 4ª substitui a mais antiga)
+    // Gear: coloca uma mini-torreta um pouco à frente (até 3, ou 4 no Distrito Zero; a seguinte substitui a mais antiga)
     placeTurret() {
         this.isAttacking = false;
         if (this.energy < GEAR_TURRET_COST || this.specialCooldown > 0) return;
         this.energy -= GEAR_TURRET_COST;
         this.specialCooldown = GEAR_TURRET_COOLDOWN;
         const mine = this.myTurrets();
-        if (mine.length >= GEAR_MAX_TURRETS) mine[0].destroy(false);
+        if (mine.length >= gearMaxTurrets()) mine[0].destroy(false);
         // À frente dele; se já tiver torreta ali, procura um lugar livre girando em volta
         const base = Math.atan2(this.aim.y, this.aim.x);
         let x = this.x, y = this.y;
@@ -1149,8 +1149,7 @@ class Turret {
         this.z = 0;
         this.height = 30;
         this.radius = 14;
-        this.hp = TURRET_HP;
-        this.life = TURRET_DURATION;
+        this.hp = TURRET_HP; // não some com o tempo: só cai destruída, substituída ou junto com o Gear
         this.fireCooldown = 20;
         this.target = null;
         this.aim = { x: owner.aim.x, y: owner.aim.y };
@@ -1161,9 +1160,7 @@ class Turret {
     get chestY() { return this.y - 20; }
 
     update() {
-        this.life--;
         if (this.hitFlash > 0) this.hitFlash--;
-        if (this.life <= 0) { this.destroy(false); return; }
         // Inimigo mais próximo dentro do alcance
         let best = null, bestDistance = TURRET_RANGE;
         for (const enemy of fighters) {
@@ -1228,14 +1225,12 @@ class Turret {
         ctx.fillStyle = '#3ff6ff';
         ctx.fillRect(-3, -3, 5, 5); // luz
         ctx.restore();
-        // Vida e tempo restante
+        // Vida
         const top = this.y - 36;
         ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
         ctx.fillRect(this.x - 16, top, 32, 5);
         ctx.fillStyle = color;
         ctx.fillRect(this.x - 15, top + 1, 30 * Math.max(0, this.hp / TURRET_HP), 3);
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.6)';
-        ctx.fillRect(this.x - 15, top + 5, 30 * (this.life / TURRET_DURATION), 1);
     }
 }
 

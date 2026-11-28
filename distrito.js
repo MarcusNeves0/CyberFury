@@ -191,7 +191,6 @@ function startFloor(n) {
     shockwaves = [];
     walls = [];
     lifeOrbs = [];
-    turrets = [];
     pickups = [];
     bushes = [];
     projectiles = [];
@@ -217,6 +216,7 @@ function startFloor(n) {
         f.dash = null;
         if (f.isDead) revivePlayer(f, f.x, f.y);
     });
+    bringTurrets(d.start);
     d.cam = null; // a câmera pula direto para o grupo
     announcer.call(`FLOOR ${n}`, { color: '#3ff6ff', priority: 2, sub: 'DISTRITO ZERO' });
 }
@@ -300,6 +300,7 @@ function lockRoom(room, entrant) {
         const inside = f.x > room.x0 && f.x < room.x1 && f.y > room.y0 && f.y < room.y1;
         if (!inside) pullTo(f, entrant.x + (i % 2 ? 40 : -40), entrant.y + 30 * (i + 1));
     });
+    bringTurrets(room);
     // Dificuldade: cresce a cada sala limpa e a cada andar; mais jogadores, mais inimigos; a sala final é mais dura
     const n = d.cleared + 1 + (d.floor - 1) * 2;
     const humans = fighters.filter(f => !f.isMob).length;
@@ -314,6 +315,24 @@ function lockRoom(room, entrant) {
     d.delay = ROOM_INTRO;
     sfx.play('defense_break');
     announcer.call(final ? 'FINAL ROOM!' : 'LOCKED!', { color: final ? '#ffb347' : '#ff3b6b', priority: 2 });
+}
+
+// As torretas do Gear não somem com o tempo: as que ficaram para trás (em outra sala ou no andar anterior)
+// são remontadas em volta dele na sala nova
+function bringTurrets(room) {
+    turrets = turrets.filter(t => !t.done && alive(t.owner));
+    const inside = t => t.x > room.x0 && t.x < room.x1 && t.y > room.y0 && t.y < room.y1;
+    for (const t of turrets) {
+        if (inside(t)) continue;
+        const o = t.owner;
+        for (let k = 0; k < 8; k++) {
+            const a = (k / 8) * Math.PI * 2 + Math.random() * 0.4;
+            t.x = Math.max(room.x0 + 20, Math.min(room.x1 - 20, o.x + Math.cos(a) * 48));
+            t.y = Math.max(room.y0 + 20, Math.min(room.y1 - 20, o.y + Math.sin(a) * 48));
+            if (!turrets.some(u => u !== t && Math.hypot(u.x - t.x, u.y - t.y) < 32)) break;
+        }
+        for (let i = 0; i < 6; i++) particles.push(new Particle(t.x + (Math.random() - 0.5) * 20, t.y - 14, '#3ff6ff', 0, { x: 0, y: -1 - Math.random() }));
+    }
 }
 
 // Quem ficou muito longe do líder (quem entrou por último numa sala) é puxado até ele, com um rastro neon
@@ -913,18 +932,34 @@ function drawMinimap() {
         if (!c.a.visited && !c.b.visited) continue;
         ctx.beginPath(); ctx.moveTo(mx(c.a.cx), my(c.a.cy)); ctx.lineTo(mx(c.b.cx), my(c.b.cy)); ctx.stroke();
     }
+    // Cada sala com cor e marca: limpa (verde, ✓), em luta (vermelha, !), ainda não explorada (cinza tracejado, ?),
+    // início (⌂) e final (☠, ou ◎ com o portal aberto). A sala onde o grupo está ganha um contorno ciano piscando.
+    const pulse = 0.55 + 0.45 * Math.sin(d.steps * 0.15);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
     for (const r of d.rooms) {
         if (!known(r)) continue;
         const rx = mx(r.x0), ry = my(r.y0), rw = ROOM_W * sx, rh = ROOM_H * sy;
-        ctx.fillStyle = r === d.current ? '#3ff6ff' : r.cleared ? '#4a4f6a' : r.visited ? '#ff3b6b' : 'rgba(80, 80, 110, 0.5)';
+        const fighting = r === d.current && d.locked;
+        const look = fighting ? { fill: 'rgba(255, 59, 107, 0.45)', line: '#ff3b6b', mark: '!', color: '#ffd0da' }
+            : r.cleared ? { fill: 'rgba(109, 255, 138, 0.28)', line: '#6dff8a', mark: r.type === 'start' ? '⌂' : '✓', color: '#c8ffd4' }
+            : { fill: 'rgba(60, 60, 90, 0.5)', line: '#7a7a9a', mark: '?', color: '#9a9ab8', dashed: true };
+        if (r.type === 'final') Object.assign(look, { mark: d.portal ? '◎' : '☠', color: d.portal ? '#ffd23f' : '#ffb347' });
+        ctx.fillStyle = look.fill;
         ctx.fillRect(rx, ry, rw, rh);
-        if (r.type === 'final') {
-            ctx.fillStyle = d.portal ? '#ffd23f' : '#ffb347';
-            ctx.font = `bold ${Math.round(rh * 0.7)}px sans-serif`;
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText(d.portal ? '◎' : '☠', rx + rw / 2, ry + rh / 2 + 1);
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = look.line;
+        if (look.dashed) ctx.setLineDash([3, 3]);
+        ctx.strokeRect(rx + 0.5, ry + 0.5, rw - 1, rh - 1);
+        ctx.setLineDash([]);
+        if (r === d.current) {
+            ctx.strokeStyle = `rgba(63, 246, 255, ${pulse})`;
+            ctx.lineWidth = 2.5;
+            ctx.strokeRect(rx - 2, ry - 2, rw + 4, rh + 4);
         }
+        ctx.fillStyle = look.color;
+        ctx.font = `bold ${Math.max(9, Math.round(rh * 0.6))}px sans-serif`;
+        ctx.fillText(look.mark, rx + rw / 2, ry + rh / 2 + 1);
     }
     for (const f of fighters) {
         if (f.isMob || !alive(f)) continue;

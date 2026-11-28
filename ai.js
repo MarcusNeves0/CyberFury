@@ -369,9 +369,9 @@ class AI {
                 this.strafe(opponent);
                 return;
             }
-            // Gear monta até 3 torretas quando há inimigo por perto
+            // Gear monta até 3 torretas (4 no Distrito Zero) quando há inimigo por perto
             const myTurrets = isMamba ? [] : me.myTurrets();
-            if (!isMamba && myTurrets.length < GEAR_MAX_TURRETS && d < TURRET_RANGE && me.energy >= GEAR_TURRET_COST && me.specialCooldown <= 0) {
+            if (!isMamba && myTurrets.length < gearMaxTurrets() && d < TURRET_RANGE && me.energy >= GEAR_TURRET_COST && me.specialCooldown <= 0) {
                 me.attack('special');
                 return;
             }
