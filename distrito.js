@@ -1035,6 +1035,7 @@ function drawDistrictGround() {
 function drawDistrictOverlay() {
     const d = district;
     if (!d) return;
+    drawSparkChainFallback();
     for (const f of fighters) {
         if (f.isMob || !alive(f) || f.dashCharges === undefined) continue;
         const charges = f.dashMax || DASH_CHARGES;
@@ -1206,6 +1207,130 @@ function applyShopItem(f, id) {
     else if (id === 'dash') { f.dashMax = DASH_CHARGES + 1; f.dashCharges = f.dashMax; }
 }
 
+// Equilíbrio do Distrito Zero (o PvP não muda): os kits foram feitos para lutar contra 1-3 pessoas, não contra
+// salas cheias. Quem bate em um alvo só (ou cura) ganha mais dano contra os inimigos do distrito, e nenhum golpe
+// tira mais que uma parte da vida de um inimigo comum, para uma ultimate em área não limpar a sala sozinha.
+// Os números saíram de medir quanto tempo cada boneco leva para limpar uma sala (alvo: ~40 s).
+const DISTRICT_TUNING = {
+    hitCap: 0.5, // um golpe tira no máximo metade da vida de um inimigo comum (elites e chefes não têm limite)
+    damage: {
+        zarek: 3.4, vex: 3.0, celestia: 2.8, flora: 2.8, akane: 2.6, nyx: 2.6, fenris: 2.8, jack: 2.0, kenji: 1.9,
+        coleone: 1.7, aegis: 1.6, anchor: 1.6, cangeras: 1.5, roxy: 1.4, kaze: 1.3, rhino: 1.25, tessa: 1.25,
+        mamba: 1.2, sina: 1.2, spark: 0.8, hades: 0.85, gear: 0.7,
+    },
+};
+
+// Dano de um jogador num inimigo do distrito, já com o ajuste do boneco e o limite por golpe
+function districtTunedDamage(target, amount, attacker) {
+    amount *= DISTRICT_TUNING.damage[attacker.characterType] || 1;
+    if (!target.isElite) amount = Math.min(amount, target.maxHealth * DISTRICT_TUNING.hitCap);
+    return amount;
+}
+
+// Choque do Spark no distrito: a corrente pula do alvo principal para até 2 inimigos perto dele (um puxando o
+// outro, em cadeia). Os elos extras levam parte do dano do choque e também ficam lentos. No PvP continua um alvo só.
+const SPARK_CHAIN_EXTRA = 2;     // inimigos a mais presos na corrente
+const SPARK_CHAIN_HOP = 170;     // distância máxima de um elo da corrente para o próximo
+const SPARK_CHAIN_SPLASH = 0.6;  // parte do dano do choque que os elos extras levam
+
+// Monta a cadeia a partir do alvo principal: cada elo pega o inimigo mais perto do elo anterior
+function sparkChainLinks(spark, main) {
+    const links = [];
+    let from = main;
+    const pool = enemiesOf(spark).filter(e => e !== main && !e.isInsideOpponent);
+    for (let i = 0; i < SPARK_CHAIN_EXTRA; i++) {
+        let best = null, bestD = SPARK_CHAIN_HOP;
+        for (const e of pool) {
+            if (links.includes(e)) continue;
+            const dd = distance(from, e);
+            if (dd < bestD) { best = e; bestD = dd; }
+        }
+        if (!best) break;
+        links.push(best);
+        from = best;
+    }
+    return links;
+}
+
+const sparkSpecialBase = Fighter.prototype.handleSparkSpecial;
+Fighter.prototype.handleSparkSpecial = function () {
+    if (!match.district || !this.isChannelingSpecial) return sparkSpecialBase.call(this);
+    const damage = this.channelingDamage; // o choque base dobra o dano depois de bater; os elos usam o valor de antes
+    sparkSpecialBase.call(this);
+    const main = this.channelTarget;
+    if (!this.isChannelingSpecial || !alive(main)) { clearSparkChain(this); return; }
+    const links = sparkChainLinks(this, main);
+    this.sparkChain = [main, ...links];
+    for (const e of links) e.slowTimer = Math.max(e.slowTimer, 2);
+    if (this.channelingTick > 0 && this.channelingTick % 60 === 0) {
+        for (const e of links) {
+            e.takeDamage(damage * SPARK_CHAIN_SPLASH, {}, this);
+            if (window.pixelFx) pixelFx.spawn('zap-hit', { x: e.x, y: e.chestY, flip: main.x > e.x, scale: 1.2 });
+        }
+    }
+    updateSparkChainFx(this);
+};
+
+const sparkStopBase = Fighter.prototype.stopChanneling;
+Fighter.prototype.stopChanneling = function () {
+    clearSparkChain(this);
+    return sparkStopBase.call(this);
+};
+
+// Raios extras (pixelfx) entre os elos da corrente; o que perde o elo estoura e some
+function updateSparkChainFx(spark) {
+    if (!window.pixelFx) return;
+    const chain = spark.sparkChain;
+    spark.sparkChainFx = spark.sparkChainFx || [];
+    const fx = spark.sparkChainFx;
+    for (let i = fx.length - 1; i >= 0; i--) {
+        const k = chain.indexOf(fx[i].victim);
+        if (k < 1 || chain[k - 1] !== fx[i].from) { stopChainBeam(fx[i]); fx.splice(i, 1); }
+    }
+    for (let k = 1; k < chain.length; k++) {
+        const from = chain[k - 1], victim = chain[k];
+        if (fx.some(l => l.victim === victim)) continue;
+        const link = { from, victim, beam: null, body: null };
+        link.beam = pixelFx.spawn('spark-beam', {
+            x: from.x, y: from.chestY, seed: Math.floor(Math.random() * 1000),
+            follow: e => {
+                e.x = from.x; e.y = from.chestY;
+                e.fx.options.to = [(victim.x - e.x) / 2, (victim.chestY - e.y) / 2];
+                e.fx.options.level = Math.max(0, Math.round(Math.log2(spark.channelingDamage / SPARK_CHAIN_START_DAMAGE)) - 1);
+            },
+        });
+        link.body = pixelFx.spawn('electrified', {
+            x: victim.x, y: victim.y, scale: 1, actor: fxActor(victim), seed: Math.floor(Math.random() * 1000),
+            follow: e => { e.x = victim.x; e.y = fxFeetY(victim); e.flip = victim.facing < 0; },
+        });
+        fx.push(link);
+    }
+}
+
+function stopChainBeam(link) {
+    link.beam.fx.options.broken = true;
+    link.beam.follow = null;
+    link.beam.stop();
+    link.body.stop();
+}
+
+function clearSparkChain(spark) {
+    if (spark.sparkChainFx) spark.sparkChainFx.forEach(stopChainBeam);
+    spark.sparkChainFx = null;
+    spark.sparkChain = null;
+}
+
+// Sem a pixelfx: a corrente de ⚡ antiga também entre os elos
+function drawSparkChainFallback() {
+    if (window.pixelFx) return;
+    for (const f of fighters) {
+        if (!alive(f) || !f.isChannelingSpecial || !f.sparkChain) continue;
+        for (let k = 1; k < f.sparkChain.length; k++) {
+            if (alive(f.sparkChain[k - 1]) && alive(f.sparkChain[k])) drawLightningChain(f.sparkChain[k - 1], f.sparkChain[k]);
+        }
+    }
+}
+
 // Efeitos da loja nos danos: o Overclock aumenta o dano de quem comprou; o Escudo absorve antes da vida
 const fighterTakeDamageBase = Fighter.prototype.takeDamage;
 Fighter.prototype.takeDamage = function (damage, effect = {}, attacker = null) {
@@ -1214,6 +1339,7 @@ Fighter.prototype.takeDamage = function (damage, effect = {}, attacker = null) {
 };
 const fighterLoseHealthBase = Fighter.prototype.loseHealth;
 Fighter.prototype.loseHealth = function (amount, attacker) {
+    if (match.district && this.isMob && amount > 0 && attacker && !attacker.isMob) amount = districtTunedDamage(this, amount, attacker);
     if (this.districtShield > 0 && amount > 0) {
         const absorbed = Math.min(this.districtShield, amount);
         this.districtShield -= absorbed;
