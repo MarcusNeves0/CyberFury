@@ -780,7 +780,9 @@ class Fighter {
         sfx.play(effect.sound || (damage >= 25 ? 'hit_heavy' : 'hit'));
         this.hitFlash = 12;
         if (damage >= 25) screenShake = Math.max(screenShake, Math.min(8, damage / 9));
-        if (this.isChannelingSpecial && damage >= SPARK_CHAIN_BREAK_DAMAGE) this.stopChanneling(); // golpe forte quebra o choque
+        // Golpe forte quebra o choque (no Distrito Zero, os inimigos não quebram: o dano deles cresce a cada sala
+        // e passaria sempre do limite, zerando o choque toda hora)
+        if (this.isChannelingSpecial && damage >= SPARK_CHAIN_BREAK_DAMAGE && !(attacker && attacker.isMob)) this.stopChanneling();
         // Akane grudada: se o time da vítima bater forte nela, a dança é interrompida
         if (this.isBladeDancing && this.bladeDanceLock) {
             this.bladeDanceDamageTaken += damage;

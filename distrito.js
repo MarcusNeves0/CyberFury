@@ -38,6 +38,7 @@ const ROOM_KILL_ENERGY = 10;   // energia da ultimate por inimigo derrotado (ant
 // ~30% mais rápido (as cartas de cibernética vão poder somar mais por cima).
 const DISTRICT_ENERGY_RATE = 0.3;
 const DISTRICT_ATTACK_SPEED = 0.75; // recarga do golpe multiplicada por isto
+const ELITE_HP_GROWTH = 0.03; // vida a mais das elites e chefes a cada sala de dificuldade (os comuns crescem 0.15)
 // Andar
 const FLOOR_COLS = 4, FLOOR_ROWS = 3; // grade onde as salas são sorteadas
 // Área andável de cada sala (o mesmo papel da arena): pequena, média ou grande
@@ -422,6 +423,9 @@ function lockRoom(room, entrant) {
     d.waveSize = first;
     d.robotShare = Math.min(0.45, 0.15 + 0.05 * n);
     d.scale = { hp: (1 + 0.15 * (n - 1)) * (final ? 1.25 : 1), damage: 1 + 0.08 * (n - 1) };
+    // Elites e chefes já têm muita vida: crescem bem mais devagar que os inimigos comuns (senão, no andar 2,
+    // um chefe passava de 17 mil de vida e a luta levava 5 minutos)
+    d.eliteScale = { hp: 1 + ELITE_HP_GROWTH * (n - 1), damage: d.scale.damage };
     d.wave = 0;
     d.spawns = [];
     d.groups = [];
@@ -1543,7 +1547,7 @@ function startEliteFight(room, humans) {
 function spawnElite(s) {
     const d = district;
     const humans = fighters.filter(f => !f.isMob).length;
-    const e = new EliteEnemy(s.kind, s.x, s.y, d.scale, s.mods, humans);
+    const e = new EliteEnemy(s.kind, s.x, s.y, d.eliteScale, s.mods, humans);
     fighters.push(e);
     d.elite = e;
     screenShake = Math.max(screenShake, 8);
@@ -1720,7 +1724,7 @@ function startBossFight(room, kind) {
 function spawnBoss(s) {
     const d = district;
     const humans = fighters.filter(f => !f.isMob).length;
-    const boss = makeDistrictBoss(s.kind, s.x, s.y, d.scale, humans);
+    const boss = makeDistrictBoss(s.kind, s.x, s.y, d.eliteScale, humans);
     fighters.push(boss);
     d.elite = boss;
     screenShake = Math.max(screenShake, 12);

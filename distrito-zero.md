@@ -117,6 +117,11 @@ Os kits foram feitos para duelo (um alvo de cada vez). Neste modo eles recebem *
 - **Limite por golpe:** nenhum golpe tira mais que **50% da vida** de um inimigo comum (elites e chefes não têm limite). Assim uma ultimate em área (Hades, Spark) não limpa a sala sozinha.
 - **Multiplicador de dano por boneco** contra os inimigos do distrito (vale para golpes, ultimates e dano contínuo). Mais dano para quem bate em um alvo só ou cura (Zarek ×3,4, Vex ×3, Celestia, Flora e Fenris ×2,8, Akane e Nyx ×2,6, Jack ×2...). Menos para quem já limpava rápido (Hades ×0,85, Gear ×0,7 por causa das 4 torretas).
 - **Spark (choque em cadeia):** no distrito, a corrente pula do alvo principal para até **2 inimigos perto** (até 170 px de um elo para o outro). Os elos extras ficam lentos e levam 60% do dano do choque. Com isso, o dano dele no distrito ficou em ×0,8. No PvP, continua um alvo só.
+- **Choque do Spark no distrito:** golpes de inimigos não quebram o choque. O dano deles cresce a cada sala e passava sempre do limite de 25, zerando o choque toda hora.
+- **Vida das elites e chefes:** cresce só **3% por sala de dificuldade** (`ELITE_HP_GROWTH`); os comuns crescem 15%. Antes, o chefe do andar 2 passava de 17 mil de vida.
+  - Vida base: Viúva Neon **1200** (era 4200), Gatuno **1400** (era 3800).
+  - A Viúva solta no máximo **4 filhotes** (eram 8), porque a mira automática ia toda nos filhotes.
+  - Medido no andar 2, solo: ~35 s (Spark) a ~2 min (Gear contra a Viúva); a maioria entre 1 e 1,5 min.
 - Medido com a IA jogando sozinha nas 2 primeiras salas: antes, as salas levavam de **23 s a 110-150 s**; depois, ficam entre **~30 e ~55 s** para todos.
 
 ---

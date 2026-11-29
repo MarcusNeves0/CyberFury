@@ -833,14 +833,14 @@ Object.assign(ENEMY_TYPES, {
 // quem está no caminho, empurrão reduzido) com vida de chefe e golpes próprios. Com metade da vida, ficam mais
 // rápidos (os golpes voltam mais cedo).
 Object.assign(ELITE_TYPES, {
-    neonwidow: { name: 'Viúva Neon', hp: 4200, damage: 14, speed: 1.8, radius: 34, height: 120, reach: 46, windup: 24, cooldown: 60, push: 6 },
-    gatuno: { name: 'Gatuno', hp: 3800, damage: 12, speed: 2.3, radius: 26, height: 118, reach: 44, windup: 18, cooldown: 50, push: 5 },
+    neonwidow: { name: 'Viúva Neon', hp: 1200, damage: 14, speed: 1.8, radius: 34, height: 120, reach: 46, windup: 24, cooldown: 60, push: 6 },
+    gatuno: { name: 'Gatuno', hp: 1400, damage: 12, speed: 2.3, radius: 26, height: 118, reach: 44, windup: 18, cooldown: 50, push: 5 },
 });
 const BOSS_RAGE_AT = 0.5;
 // Viúva Neon
 const WIDOW_WEB_SHOTS = 3, WIDOW_WEB_DAMAGE = 10;
 const WIDOW_LEAP_WARN = 55, WIDOW_LEAP_RADIUS = 105, WIDOW_LEAP_DAMAGE = 30;
-const WIDOW_EGGS = 3, WIDOW_EGG_HATCH = 160, WIDOW_EGG_BABIES = 2, WIDOW_MAX_BABIES = 8;
+const WIDOW_EGGS = 2, WIDOW_EGG_HATCH = 160, WIDOW_EGG_BABIES = 2, WIDOW_MAX_BABIES = 4;
 // Gatuno
 const YARN_MAX = 3, YARN_MAX_RAGE = 4, YARN_SPEED = 6.5, YARN_LIFE = 600, YARN_RADIUS = 14, YARN_DAMAGE = 14, YARN_HIT_CD = 45;
 const CLAW_WARN = 32, CLAW_RANGE = 160, CLAW_ARC = 1.15, CLAW_HITS = 3, CLAW_DAMAGE = 12;
