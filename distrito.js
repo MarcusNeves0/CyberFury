@@ -17,7 +17,8 @@ const DASH_RECHARGE = 55;      // passos para recarregar uma carga
 const ROOM_INTRO = 50;         // respiro entre fechar as barreiras e a primeira onda
 const ROOM_SPAWN_WARN = 45;    // aviso no chão antes de cada inimigo aparecer
 const ROOM_SPAWN_MIN_DIST = 230; // inimigo não nasce colado em ninguém
-const ROOM_WAVE_MAX = 26;      // inimigos numa onda, no máximo
+const ROOM_WAVES = 2;          // ondas por sala
+const ROOM_ENEMIES = 15;       // inimigos por sala (jogando sozinho), divididos ao acaso entre as ondas
 // A onda chega em grupos (de cantos diferentes da sala), um depois do outro, em vez de todo mundo junto
 const WAVE_GROUP_MIN = 3, WAVE_GROUP_MAX = 4;
 const WAVE_GROUP_ALIVE = 3;    // o próximo grupo só vem com no máximo tantos inimigos de pé...
@@ -132,7 +133,8 @@ function generateFloor(count, floorN = 1, worldId = 'neon') {
         if (room && rooms.filter(r => r.type === 'combat').length > 2) room.type = special;
     }
     // Elite: uma por andar (duas a partir do andar 3), de preferência fora do caminho principal
-    const eliteSpare = rooms.filter(r => r.type === 'combat').sort((a, b) => (mainPath.has(a) - mainPath.has(b)) || (Math.random() - 0.5));
+    // (e longe da sala inicial: não é a primeira luta do andar)
+    const eliteSpare = rooms.filter(r => r.type === 'combat').sort((a, b) => ((dist.get(a) < 2) - (dist.get(b) < 2)) || (mainPath.has(a) - mainPath.has(b)) || (Math.random() - 0.5));
     for (let i = 0; i < (floorN >= 3 ? 2 : 1); i++) {
         const room = eliteSpare.shift();
         if (room && rooms.filter(r => r.type === 'combat').length > 1) room.type = 'elite';
@@ -144,6 +146,7 @@ function generateFloor(count, floorN = 1, worldId = 'neon') {
         for (const [dx, dy] of [[1, 0], [0, 1]]) {
             const b = cells.get(key(a.gx + dx, a.gy + dy));
             if (!b || deadEnd(a) || deadEnd(b)) continue;
+            if ((a.type === 'start' && b.type === 'elite') || (a.type === 'elite' && b.type === 'start')) continue; // a elite não fica colada no início
             if (!links.some(([p, q]) => (p === a && q === b) || (p === b && q === a)) && Math.random() < FLOOR_EXTRA_LINKS) links.push([a, b]);
         }
     }
@@ -360,7 +363,8 @@ function updateDistrict() {
             const room = d.rooms.find(r => f.x > r.x0 + ROOM_ENTER_INSET && f.x < r.x1 - ROOM_ENTER_INSET && f.y > r.y0 + ROOM_ENTER_INSET && f.y < r.y1 - ROOM_ENTER_INSET);
             if (!room) continue;
             if (room !== d.current) { d.current = room; d.leader = f; room.visited = true; setArenaTo(room); }
-            if (!room.cleared && d.phase === 'explore') { lockRoom(room, f); break; }
+            // Sala ainda não limpa fecha e começa a luta (também depois da final, com o portal já aberto)
+            if (!room.cleared) { lockRoom(room, f); break; }
         }
         if (d.phase !== 'fight') pullStragglers(players);
         // Portal do próximo andar
@@ -409,8 +413,13 @@ function lockRoom(room, entrant) {
     const n = d.cleared + 1 + (d.floor - 1) * 2;
     const humans = fighters.filter(f => !f.isMob).length;
     const final = room.type === 'final';
-    d.waves = 2 + Math.min(2, Math.floor((n - 1) / 2)) + (final ? 1 : 0);
-    d.waveSize = Math.min(ROOM_WAVE_MAX, Math.round((4 + n * 1.5) * (1 + 0.5 * (humans - 1))));
+    // 2 ondas com 15 inimigos no total (mais 50% por jogador a mais), divididos ao acaso: cada onda fica com 40% a 60%.
+    // A dificuldade das salas seguintes vem da vida e do dano dos inimigos (d.scale), não da quantidade.
+    const total = Math.round(ROOM_ENEMIES * (1 + 0.5 * (humans - 1)));
+    const first = Math.round(total * (0.4 + Math.random() * 0.2));
+    d.waves = ROOM_WAVES;
+    d.waveSizes = [first, total - first];
+    d.waveSize = first;
     d.robotShare = Math.min(0.45, 0.15 + 0.05 * n);
     d.scale = { hp: (1 + 0.15 * (n - 1)) * (final ? 1.25 : 1), damage: 1 + 0.08 * (n - 1) };
     d.wave = 0;
@@ -481,6 +490,7 @@ function pullTo(f, x, y) {
 function spawnWave() {
     const d = district;
     d.wave++;
+    if (d.waveSizes) d.waveSize = d.waveSizes[d.wave - 1] || d.waveSize;
     let left = d.waveSize;
     d.groups = [];
     while (left > 0) {
@@ -544,7 +554,7 @@ function roomCleared() {
         d.portal = { x: room.cx, y: room.cy };
         announcer.call('FLOOR CLEARED!', { color: '#ffd23f', priority: 3, sub: 'ENTREM NO PORTAL' });
     } else {
-        d.phase = 'explore';
+        d.phase = d.portal ? 'floorClear' : 'explore'; // se a final já foi limpa, o portal continua esperando
         announcer.call('ROOM CLEARED!', { color: '#6dff8a', priority: 2 });
     }
 }
@@ -1093,7 +1103,7 @@ function drawMinimap() {
             : r.cleared ? { fill: 'rgba(109, 255, 138, 0.28)', line: '#6dff8a', mark: r.type === 'start' ? '⌂' : '✓', color: '#c8ffd4' }
             : { fill: 'rgba(60, 60, 90, 0.5)', line: '#7a7a9a', mark: '?', color: '#9a9ab8', dashed: true };
         if (r.type === 'final') Object.assign(look, { mark: d.portal ? '◎' : DISTRICT_WORLDS[d.world].boss ? '👑' : '☠', color: d.portal ? '#ffd23f' : '#ffb347' });
-        if (r.type === 'elite' && !r.cleared && !fighting) Object.assign(look, { fill: 'rgba(255, 140, 40, 0.3)', line: '#ffb347', mark: '💀', color: '#ffb347', dashed: !r.visited });
+        if (r.type === 'elite' && !r.cleared && !fighting) Object.assign(look, { fill: 'rgba(255, 140, 40, 0.3)', line: '#ffb347', mark: '⚔', color: '#ffb347', dashed: !r.visited });
         if (r.type === 'shop') Object.assign(look, { fill: 'rgba(255, 210, 63, 0.25)', line: '#ffd23f', mark: '$', color: '#ffe9a0', dashed: !r.visited });
         if (r.type === 'clinic') {
             const used = d.stations && d.stations.some(s => s.room === r && s.used);
@@ -1525,7 +1535,7 @@ function buildEliteBar(e) {
     removeEliteBar();
     const bar = makeEl('div', 'training-bar elite-bar', document.getElementById('game-container'));
     const name = makeEl('span', 'elite-name', bar);
-    name.innerText = `${e.isDistrictBoss ? '👑' : '💀'} ${e.name.toUpperCase()}`;
+    name.innerText = `${e.isDistrictBoss ? '👑' : '⚔'} ${e.name.toUpperCase()}`;
     const mods = makeEl('span', 'elite-mods', bar);
     e.mods.forEach(id => {
         const tag = makeEl('span', 'elite-mod', mods);
