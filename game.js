@@ -144,6 +144,8 @@ function gameLoop(now) {
     if (gameState !== 'FIGHT') return;
     gameLoopId = requestAnimationFrame(gameLoop);
 
+    // Menu do ESC aberto: a luta fica congelada (só redesenha) e o tempo parado não é recuperado depois
+    if (gamePaused) { lastFrameTime = now; timeAccumulator = 0; try { draw(); } catch (e) { reportError(e); } return; }
     pollGamepads();
     if (lastFrameTime === null) lastFrameTime = now;
     timeAccumulator += Math.min(250, now - lastFrameTime); // evita "pular" muito tempo após a aba voltar
@@ -189,7 +191,7 @@ function draw() {
     ctx.clearRect(0, 0, canvasWidth, canvasHeight);
     if (match.district && district) districtView(); // câmera que segue o grupo pelo andar
     else ctx.setTransform(viewScale, 0, 0, viewScale, 0, 0);
-    if (screenShake > 0) ctx.translate((Math.random() - 0.5) * screenShake, (Math.random() - 0.5) * screenShake);
+    if (screenShake > 0 && shakeEnabled) ctx.translate((Math.random() - 0.5) * screenShake, (Math.random() - 0.5) * screenShake);
     ctx.imageSmoothingEnabled = false;
     if (match.district && district) drawDistrictWorld(); // salas, passarelas e a cidade lá embaixo
     else drawArenaFloor();

@@ -13,7 +13,7 @@ body {
     color: var(--text-color);
     font-family: 'Orbitron', sans-serif;
     margin: 0;
-    padding: 1rem;
+    padding: 10px;
     box-sizing: border-box;
     display: flex;
     justify-content: center;
@@ -28,7 +28,7 @@ body {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 24px;
+    gap: 16px;
     width: 100%;
 }
 
@@ -103,12 +103,16 @@ body {
         display: none;
     }
 }
+/* Opção "Painel de controles" desligada no menu do ESC */
+body.no-controls-panel #controls-panel {
+    display: none;
+}
 
+/* A tela do jogo ocupa todo o espaço que sobrar ao lado do painel, até encostar em cima e embaixo da janela */
 #game-container {
-    flex: 1 1 auto;
+    flex: 1 1 0;
     min-width: 0;
-    width: 100%;
-    max-width: 1280px;
+    max-width: calc((100vh - 24px) * 16 / 9);
     aspect-ratio: 16 / 9;
     position: relative;
     box-shadow: 0 0 20px var(--neon-blue), 0 0 40px var(--neon-pink);
@@ -1304,52 +1308,139 @@ body {
     box-shadow: 0 0 15px var(--neon-pink);
 }
 
-/* --- Controle de Volume --- */
-#volume-control {
+/* --- Menu do ESC: pausa, opções e som --- */
+#pause-screen {
+    z-index: 40;
+    background: rgba(6, 6, 14, 0.78);
+    backdrop-filter: blur(3px);
+}
+
+.pause-panel {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    width: min(420px, 90%);
+    padding: 26px 28px 18px;
+    border: 2px solid var(--neon-blue);
+    border-radius: 12px;
+    background: rgba(10, 10, 22, 0.92);
+    box-shadow: 0 0 18px rgba(0, 255, 255, 0.35), 0 0 36px rgba(255, 0, 255, 0.2);
+}
+
+#pause-title {
+    margin: 0 0 6px;
+    text-align: center;
+    font-size: 2rem;
+    letter-spacing: 6px;
+    color: var(--neon-pink);
+    text-shadow: 0 0 10px var(--neon-pink);
+}
+
+.pause-page {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.pause-item {
     display: flex;
     align-items: center;
-    gap: 10px;
-    margin-top: 12px;
-    padding: 6px 14px;
-    border: 1px solid var(--neon-blue);
-    border-radius: 20px;
-    background: rgba(0, 0, 0, 0.4);
-    box-shadow: 0 0 8px rgba(0, 255, 255, 0.3);
+    gap: 12px;
+    width: 100%;
+    padding: 12px 16px;
+    border: 1px solid rgba(0, 255, 255, 0.35);
+    border-radius: 8px;
+    background: rgba(0, 255, 255, 0.06);
+    color: var(--text-color);
+    font-family: 'Orbitron', sans-serif;
+    font-size: 1rem;
+    text-align: left;
+    letter-spacing: 1px;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s, transform 0.15s;
+}
+
+.pause-item:hover,
+.pause-item.pad-focus {
+    background: rgba(255, 0, 255, 0.18);
+    border-color: var(--neon-pink);
+    transform: translateX(4px);
+}
+
+.pause-icon {
+    width: 1.2em;
+    text-align: center;
+    color: var(--neon-blue);
+}
+
+.pause-quit {
+    border-color: rgba(255, 59, 107, 0.5);
+}
+.pause-quit .pause-icon {
+    color: #ff3b6b;
+}
+
+.pause-back {
+    margin-top: 6px;
+    border-style: dashed;
+}
+
+/* Opções: o estado aparece à direita (LIGADO em ciano, DESLIGADO apagado) */
+.pause-toggle {
+    justify-content: space-between;
+}
+.pause-toggle b {
+    font-size: 0.8rem;
+    color: var(--neon-blue);
+    text-shadow: 0 0 6px var(--neon-blue);
+}
+.pause-toggle.off b {
+    color: #777;
+    text-shadow: none;
+}
+
+.pause-volume {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 16px;
+    border: 1px solid rgba(0, 255, 255, 0.35);
+    border-radius: 8px;
+    background: rgba(0, 255, 255, 0.06);
 }
 
 #volume-icon {
     background: none;
     border: none;
-    font-size: 1.3rem;
+    font-size: 1.4rem;
     cursor: pointer;
     padding: 0;
 }
 
 #volume-slider {
-    width: 140px;
+    flex: 1;
     accent-color: var(--neon-pink);
     cursor: pointer;
 }
 
 #volume-value {
     min-width: 3.5em;
+    text-align: right;
     font-size: 0.9rem;
     color: var(--neon-blue);
 }
 
-#sfx-mode {
-    padding: 3px 10px;
-    border: 1px solid var(--neon-pink);
-    border-radius: 12px;
-    background: rgba(255, 0, 170, 0.15);
-    color: #fff;
-    font-size: 0.8rem;
-    cursor: pointer;
+#sfx-mode.off {
+    border-color: rgba(0, 255, 255, 0.35);
 }
 
-#sfx-mode.off {
-    border-color: var(--neon-blue);
-    background: rgba(0, 255, 255, 0.1);
+.pause-hint {
+    margin: 6px 0 0;
+    text-align: center;
+    font-size: 0.7rem;
+    color: #888;
+    letter-spacing: 1px;
 }
 
 #win-text {

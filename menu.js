@@ -130,6 +130,7 @@ function backToSetup() {
 
 // Botão de voltar (◯ no controle, DEFESA no celular): sobe um nível de cada vez
 function menuBack() {
+    if (pauseOpen()) { pauseBack(); return; } // menu do ESC aberto: volta nele (pausa.js)
     if (!loadingScreen.classList.contains('hidden')) return;
     if (!stageScreen.classList.contains('hidden')) { match.picks = []; openSelection(); return; }
     if (!selectionScreen.classList.contains('hidden')) {
@@ -639,5 +640,5 @@ function renderControlsPanel() {
     }
     document.getElementById('controls-panel-content').innerHTML = blocks.join('') +
         '<p class="panel-hint">A mira é automática: golpes e especiais vão no inimigo mais próximo. ' +
-        'Segure o soco para carregar o soco forte.</p>';
+        'Segure o soco para carregar o soco forte. ESC (ou Start no controle) pausa e abre opções e som.</p>';
 }

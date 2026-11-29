@@ -8,6 +8,7 @@ const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
 const gameContainer = document.getElementById('game-container');
 const hubScreen = document.getElementById('hub-screen');
+const pauseScreen = document.getElementById('pause-screen');
 const selectionScreen = document.getElementById('character-selection');
 const selectionTitle = document.getElementById('selection-title');
 const loadingScreen = document.getElementById('loading-screen');
@@ -20,6 +21,8 @@ const hud = document.getElementById('hud');
 
 // O jogo inteiro roda num "mundo" fixo de 1280x720 e é escalado para o tamanho da tela
 const WORLD_W = 1280, WORLD_H = 720;
+let gamePaused = false;  // menu do ESC aberto no meio da luta (pausa.js)
+let shakeEnabled = true;  // opção "Tremida da tela" do menu do ESC
 let canvasWidth, canvasHeight, viewScale = 1;
 let gameLoopId;
 let gameState = 'MENU'; // MENU, SELECT (lutadores), STAGE (arena), FIGHT, GAMEOVER

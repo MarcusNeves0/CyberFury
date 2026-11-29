@@ -116,7 +116,7 @@ let padRepeatAt = 0;
 const padMenuPrevious = {};
 
 function menuFocusables() {
-    const screen = [hubScreen, selectionScreen, stageScreen, gameOverScreen].find(s => !s.classList.contains('hidden'));
+    const screen = [pauseScreen, hubScreen, selectionScreen, stageScreen, gameOverScreen].find(s => !s.classList.contains('hidden'));
     if (!screen) return [];
     return [...screen.querySelectorAll('.home-option, .hub-option, .input-option, .hub-start, .character-card, .back-button, button')]
         .filter((el, i, all) => all.indexOf(el) === i && el.offsetParent !== null && !el.disabled && !el.classList.contains('taken'));
@@ -153,7 +153,7 @@ function moveFocus(dx, dy) {
 }
 
 function pollMenuGamepad() {
-    if (gameState === 'FIGHT' || !loadingScreen.classList.contains('hidden')) return;
+    if ((gameState === 'FIGHT' && !gamePaused) || !loadingScreen.classList.contains('hidden')) return;
     const connected = Object.values(match.inputs).filter(i => i.type === 'gamepad' && i.index !== null).map(i => i.index);
     const pads = getGamepads().filter(gp => connected.includes(gp.index));
     if (!pads.length) return;
@@ -196,7 +196,7 @@ function pollMenuGamepad() {
 setInterval(pollMenuGamepad, 30);
 
 window.addEventListener('keydown', (e) => {
-    if (gameState !== 'FIGHT') return;
+    if (gameState !== 'FIGHT' || gamePaused) return;
     const key = e.key.toLowerCase();
     let used = false;
     for (const f of humanFighters()) {
