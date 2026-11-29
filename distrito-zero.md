@@ -116,6 +116,7 @@ Os kits foram feitos para duelo (um alvo de cada vez). Neste modo eles recebem *
 **Feito (tabela `DISTRICT_TUNING` no `distrito.js`):**
 - **Limite por golpe:** nenhum golpe tira mais que **50% da vida** de um inimigo comum (elites e chefes não têm limite). Assim uma ultimate em área (Hades, Spark) não limpa a sala sozinha.
 - **Multiplicador de dano por boneco** contra os inimigos do distrito (vale para golpes, ultimates e dano contínuo). Mais dano para quem bate em um alvo só ou cura (Zarek ×3,4, Vex ×3, Celestia, Flora e Fenris ×2,8, Akane e Nyx ×2,6, Jack ×2...). Menos para quem já limpava rápido (Hades ×0,85, Gear ×0,7 por causa das 4 torretas).
+- **Spark (choque em cadeia):** no distrito, a corrente pula do alvo principal para até **2 inimigos perto** (até 170 px de um elo para o outro). Os elos extras ficam lentos e levam 60% do dano do choque. Com isso, o dano dele no distrito ficou em ×0,8. No PvP, continua um alvo só.
 - Medido com a IA jogando sozinha nas 2 primeiras salas: antes, as salas levavam de **23 s a 110-150 s**; depois, ficam entre **~30 e ~55 s** para todos.
 
 ---
