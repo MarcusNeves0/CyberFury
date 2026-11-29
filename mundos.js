@@ -5,7 +5,7 @@
 
 const DISTRICT_WORLDS = {
     neon: {
-        name: 'NEON CITY', styles: ['plaza', 'rooftop'], boss: null,
+        name: 'NEON CITY', styles: ['plaza', 'rooftop'], boss: 'matriarca',
         enemies: null, // Zumbis e Mini-Robôs (a parte de robôs cresce a cada sala)
         corridor: { floor: '#17112c', grate: 'rgba(120, 110, 170, 0.18)', stripe: 'rgba(255, 77, 255, 0.25)', rail: '#3ff6ff', railGlow: 'rgba(0, 255, 255, 0.25)', light: '255, 240, 200' },
     },
@@ -20,7 +20,7 @@ const DISTRICT_WORLDS = {
         corridor: { floor: '#3a2818', grate: 'rgba(20, 10, 4, 0.35)', stripe: 'rgba(255, 200, 120, 0.12)', rail: '#b0844a', railGlow: 'rgba(255, 190, 110, 0.15)', light: '255, 200, 130' },
     },
 };
-const DISTRICT_WORLD_POOL = ['web', 'cathouse'];
+const DISTRICT_WORLD_POOL = ['neon', 'web', 'cathouse']; // um andar em cada, em ordem sorteada
 // Elite de cada estilo de sala (os mundos novos usam as elites que já existem, por enquanto)
 Object.assign(ELITE_BY_STYLE, { web: 'abomination', cathouse: 'sentinel' });
 

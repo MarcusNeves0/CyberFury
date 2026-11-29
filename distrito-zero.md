@@ -32,6 +32,18 @@ O Distrito Zero é um bairro de Neo-Cidade que as corporações abandonaram e as
 | Fim da partida | vencer o chefe da Deepnet, ou todos os jogadores caídos |
 | Entre partidas | nada fica salvo: cada partida começa do zero (ver *Em aberto*) |
 
+**Feito (versão atual):**
+- **3 andares**, um em cada mundo (Neon City, Mundo das Teias e Casa do Gato), em ordem sorteada a cada partida.
+- **15 salas de luta para ganhar**, 5 por andar: 3 comuns, 1 elite e a do chefe. Loja e clínica ficam de fora da conta.
+- **A sala do chefe fica trancada** (porta roxa com "🔒 x/4") até as outras 4 salas de luta do andar serem limpas.
+- **Chefes:** Matriarca na Neon City, Viúva Neon nas Teias e Gatuno na Casa do Gato.
+  - A Matriarca é a mesma do Boss Battle, sem a abertura. No distrito ela tem 2, 2 e 3 torres, fica exposta 12 s e tem menos vida.
+- **Vitória:** derrotar o 3º chefe abre a tela "DISTRITO ZERO LIVRE!".
+- **Dificuldade:** cresce de sala em sala, da 1 à 15.
+- **Mira automática, torretas do Gear e choque do Spark** ignoram a Matriarca com escudo e vão nas torres.
+- **Cortes de dano do distrito** (Gear, Hades, Spark) só valem contra inimigos comuns.
+- **Medido com a IA:** uma run completa leva de 9 a 13 min. Os chefes caem em 20 a 80 s.
+
 ---
 
 ## 3. O mapa: salas e corredores

@@ -1164,7 +1164,7 @@ class Turret {
         // Inimigo mais próximo dentro do alcance
         let best = null, bestDistance = TURRET_RANGE;
         for (const enemy of fighters) {
-            if (!alive(enemy) || enemy.team === this.team || enemy.isInsideOpponent) continue;
+            if (!alive(enemy) || enemy.team === this.team || enemy.isInsideOpponent || enemy.shielded) continue; // Matriarca com escudo: atira nas torres
             const d = distance(this, enemy);
             if (d < bestDistance) { best = enemy; bestDistance = d; }
         }

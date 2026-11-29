@@ -1055,6 +1055,7 @@ class Gatuno extends DistrictBoss {
 
 // Cria o chefe certo para o mundo
 function makeDistrictBoss(kind, x, y, scale, humans) {
+    if (kind === 'matriarca') return new DistrictMatriarca(x, y, scale, humans); // chefe da Neon City (matriarca.js)
     return kind === 'gatuno' ? new Gatuno(kind, x, y, scale, humans) : new NeonWidow(kind, x, y, scale, humans);
 }
 

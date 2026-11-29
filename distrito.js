@@ -45,7 +45,12 @@ const FLOOR_COLS = 4, FLOOR_ROWS = 3; // grade onde as salas são sorteadas
 const ROOM_SIZES = { small: { w: 760, h: 440 }, medium: { w: 900, h: 520 }, large: { w: 1060, h: 580 } };
 const ROOM_WALL = 22;                 // mureta em volta da sala (desenhada pelo piso)
 const CELL_X = 1060 + 340, CELL_Y = 580 + 300; // casa da grade: cabe a sala grande + passarela
-const FLOOR_MIN_ROOMS = 7, FLOOR_MAX_ROOMS = 10;
+// A run: 3 andares (um em cada mundo, em ordem sorteada), 5 salas de luta em cada (3 comuns, 1 elite e o chefe).
+// 15 salas no total; derrotar o 3º chefe ganha o distrito. Loja e clínica não contam.
+const DISTRICT_FLOORS = 3;
+const FLOOR_FIGHT_ROOMS = 4;             // salas de luta antes do chefe (uma delas é a elite)
+const FLOOR_ROOMS = FLOOR_FIGHT_ROOMS + 4; // + início, chefe, loja e clínica
+const DISTRICT_ROOMS = DISTRICT_FLOORS * (FLOOR_FIGHT_ROOMS + 1);
 const FLOOR_EXTRA_LINKS = 0.55;       // chance de passagem extra entre duas salas vizinhas
 const FLOOR_MARGIN = 260;             // vazio em volta do andar
 const CORRIDOR_HALF = 74;             // meia largura da passarela
@@ -78,6 +83,7 @@ function startDistrict() {
     district = {
         floor: 0, kills: 0, cleared: 0, steps: 0, fade: 0, fadeDir: 0,
         bar: null, barText: '', spawns: [], cam: null, voidPattern: null,
+        worldOrder: [...DISTRICT_WORLD_POOL].sort(() => Math.random() - 0.5), // o mundo de cada andar
     };
     district.bar = makeEl('div', 'training-bar district-bar', document.getElementById('game-container'));
     startFloor(1);
@@ -138,7 +144,7 @@ function generateFloor(count, floorN = 1, worldId = 'neon') {
     // Elite: uma por andar (duas a partir do andar 3), de preferência fora do caminho principal
     // (e longe da sala inicial: não é a primeira luta do andar)
     const eliteSpare = rooms.filter(r => r.type === 'combat').sort((a, b) => ((dist.get(a) < 2) - (dist.get(b) < 2)) || (mainPath.has(a) - mainPath.has(b)) || (Math.random() - 0.5));
-    for (let i = 0; i < (floorN >= 3 ? 2 : 1); i++) {
+    for (let i = 0; i < 1; i++) {
         const room = eliteSpare.shift();
         if (room && rooms.filter(r => r.type === 'combat').length > 1) room.type = 'elite';
     }
@@ -263,12 +269,18 @@ function corridorMouth(c, room) {
 function startFloor(n) {
     const d = district;
     d.floor = n;
-    const count = Math.min(FLOOR_MAX_ROOMS, FLOOR_MIN_ROOMS - 1 + n); // 7 salas no andar 1, uma a mais por andar
-    // Mundo do andar: o 1 é a Neon City; depois, sorteado (sem repetir o anterior)
-    const pool = DISTRICT_WORLD_POOL.filter(w => w !== d.world);
-    d.world = n === 1 ? 'neon' : pool[Math.floor(Math.random() * pool.length)];
+    // Mundo do andar: cada andar é um mundo, na ordem sorteada no começo da run
+    d.world = d.worldOrder[n - 1] || DISTRICT_WORLD_POOL[0];
     d.voidPattern = null;
-    Object.assign(d, generateFloor(count, n, d.world));
+    // Sorteia até sair um andar com todas as salas (na grade pequena, às vezes o sorteio não cabe)
+    let floor = null;
+    for (let tries = 0; tries < 20; tries++) {
+        floor = generateFloor(FLOOR_ROOMS, n, d.world);
+        if (floor.rooms.length === FLOOR_ROOMS && floor.rooms.filter(r => r.type === 'combat' || r.type === 'elite').length === FLOOR_FIGHT_ROOMS) break;
+    }
+    Object.assign(d, floor);
+    d.final.sealed = true; // a sala do chefe só abre com as outras salas de luta limpas
+    resetBossMode(); // drones, avisos e feixes da Matriarca do andar anterior
     d.walkable = null; // área andável do andar novo (montada no primeiro uso)
     // O que o setupArena faria, mas para o andar inteiro
     mapId = 'plaza';
@@ -397,6 +409,7 @@ function updateDistrict() {
             else if (d.wave >= d.waves && mobs === 0 && !d.groups.length) roomCleared();
         }
     }
+    if (d.victoryAt && d.steps >= d.victoryAt) { d.victoryAt = 0; districtVictory(); }
     if (d.steps % 10 === 0) updateDistrictBar();
 }
 
@@ -414,7 +427,7 @@ function lockRoom(room, entrant) {
     });
     bringTurrets(room);
     // Dificuldade: cresce a cada sala limpa e a cada andar; mais jogadores, mais inimigos; a sala final é mais dura
-    const n = d.cleared + 1 + (d.floor - 1) * 2;
+    const n = d.cleared + 1; // sala 1 a 15 da run
     const humans = fighters.filter(f => !f.isMob).length;
     const final = room.type === 'final';
     // 2 ondas com 15 inimigos no total (mais 50% por jogador a mais), divididos ao acaso: cada onda fica com 40% a 60%.
@@ -558,12 +571,31 @@ function roomCleared() {
     });
     if (room.type === 'final') {
         d.phase = 'floorClear';
+        if (d.floor >= DISTRICT_FLOORS) {
+            // Último chefe: o distrito está livre (a tela de vitória vem logo depois)
+            d.victoryAt = d.steps + 150;
+            announcer.call('DISTRICT CLEARED!', { color: '#ffd23f', priority: 3, sub: 'O DISTRITO ZERO ESTÁ LIVRE' });
+            return;
+        }
         d.portal = { x: room.cx, y: room.cy };
         announcer.call('FLOOR CLEARED!', { color: '#ffd23f', priority: 3, sub: 'ENTREM NO PORTAL' });
     } else {
-        d.phase = d.portal ? 'floorClear' : 'explore'; // se a final já foi limpa, o portal continua esperando
-        announcer.call('ROOM CLEARED!', { color: '#6dff8a', priority: 2 });
+        d.phase = 'explore';
+        const left = fightRoomsLeft();
+        if (left === 0 && d.final.sealed) {
+            d.final.sealed = false;
+            d.walkable = null; // a passarela do chefe passa a ser andável
+            sfx.play('boss_roar');
+            announcer.call('BOSS ROOM OPEN!', { color: '#ff3b6b', priority: 3, sub: 'A SALA DO CHEFE ABRIU' });
+        } else {
+            announcer.call('ROOM CLEARED!', { color: '#6dff8a', priority: 2, sub: `MAIS ${left} ATÉ O CHEFE` });
+        }
     }
+}
+
+// Salas de luta do andar ainda não limpas (sem contar a do chefe)
+function fightRoomsLeft() {
+    return district.rooms.filter(r => (r.type === 'combat' || r.type === 'elite') && !r.cleared).length;
 }
 
 // Inimigo derrotado (chamado pelo knockOut): conta e carrega a ultimate de quem derrubou
@@ -672,8 +704,8 @@ function districtClamp(f) {
         return;
     }
     const areas = d.walkable || (d.walkable = [
-        ...d.rooms.map(r => ({ left: r.x0, top: r.y0, right: r.x1, bottom: r.y1 })),
-        ...d.corridors.map(c => c.walk),
+        ...d.rooms.filter(r => !r.sealed).map(r => ({ left: r.x0, top: r.y0, right: r.x1, bottom: r.y1 })),
+        ...d.corridors.map(sealedWalk),
     ]);
     let best = null, bestD = Infinity;
     for (const r of areas) {
@@ -683,6 +715,14 @@ function districtClamp(f) {
         if (dd < bestD) { best = p; bestD = dd; }
     }
     if (best) { f.x = best.x; f.y = best.y; }
+}
+
+// Passarela que leva à sala do chefe trancada: anda-se por ela, mas para antes da porta
+function sealedWalk(c) {
+    const w = { ...c.walk };
+    if (c.a.sealed) { if (c.horizontal) w.left = c.a.x1 + 40; else w.top = c.a.y1 + 40; }
+    if (c.b.sealed) { if (c.horizontal) w.right = c.b.x0 - 40; else w.bottom = c.b.y0 - 40; }
+    return w;
 }
 
 // --- Dash ---
@@ -731,7 +771,7 @@ function districtTarget(f) {
     };
     let best = null, bestScore = Infinity;
     for (const e of enemiesOf(f)) {
-        if (e.spawnTimer > 0 || e.isInsideOpponent) continue;
+        if (e.spawnTimer > 0 || e.isInsideOpponent || e.shielded) continue; // Matriarca com escudo: a mira vai nas torres
         const s = score(e);
         if (s < bestScore) { best = e; bestScore = s; }
     }
@@ -741,6 +781,20 @@ function districtTarget(f) {
 }
 
 // --- Fim ---
+// Venceu o último chefe: tela de vitória com o resumo da run
+function districtVictory() {
+    gameState = 'GAMEOVER';
+    aiControllers.forEach(ai => ai.stop());
+    cancelAnimationFrame(gameLoopId);
+    gameOverScreen.classList.remove('hidden');
+    showMatchStats();
+    announcer.say('winner');
+    const d = district;
+    const s = Math.floor(d.steps / 60);
+    winText.innerText = `DISTRITO ZERO LIVRE!\n${DISTRICT_ROOMS} salas · ${DISTRICT_FLOORS} chefes · ${d.kills} inimigos · ⏱ ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    winText.style.color = '#ffd23f';
+}
+
 function districtCheckGameOver() {
     if (fighters.some(f => !f.isMob && alive(f))) return;
     gameState = 'GAMEOVER';
@@ -751,7 +805,7 @@ function districtCheckGameOver() {
     announcer.say('game_over');
     const d = district;
     const s = Math.floor(d.steps / 60);
-    winText.innerText = `DISTRITO ZERO\n${match.humans > 1 ? 'Vocês chegaram' : 'Você chegou'} ao andar ${d.floor} · ${d.cleared} salas limpas · ${d.kills} inimigos · ⏱ ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    winText.innerText = `DISTRITO ZERO\n${match.humans > 1 ? 'Vocês chegaram' : 'Você chegou'} ao andar ${d.floor} · ${d.cleared}/${DISTRICT_ROOMS} salas · ${d.kills} inimigos · ⏱ ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
     winText.style.color = '#ff3b6b';
 }
 
@@ -823,6 +877,7 @@ function drawDistrictWorld() {
     }
     // Barreiras da sala em luta
     if (d.locked) for (const c of d.current.links) drawBarrier(c, d.current);
+    if (d.final.sealed) for (const c of d.final.links) drawBossSeal(c, d.final);
     if (d.portal) drawPortal(d.portal);
 }
 
@@ -920,6 +975,39 @@ function drawBarrier(c, room) {
     ctx.restore();
 }
 
+// Porta da sala do chefe trancada: barreira roxa com cadeado e quantas salas já foram limpas
+function drawBossSeal(c, room) {
+    const m = corridorMouth(c, room);
+    const out = c.horizontal ? (room === c.a ? 1 : -1) : 0, outY = c.horizontal ? 0 : (room === c.a ? 1 : -1);
+    const x = m.x + out * 30, y = m.y + outY * 30;
+    const pulse = 0.6 + 0.4 * Math.sin(district.steps * 0.1);
+    ctx.save();
+    ctx.lineCap = 'round';
+    const line = () => {
+        ctx.beginPath();
+        if (c.horizontal) { ctx.moveTo(x, y - CORRIDOR_HALF + 4); ctx.lineTo(x, y + CORRIDOR_HALF - 4); }
+        else { ctx.moveTo(x - CORRIDOR_HALF + 4, y); ctx.lineTo(x + CORRIDOR_HALF - 4, y); }
+        ctx.stroke();
+    };
+    ctx.strokeStyle = `rgba(176, 107, 255, ${0.3 * pulse})`;
+    ctx.lineWidth = 18;
+    line();
+    ctx.strokeStyle = '#b06bff';
+    ctx.lineWidth = 4;
+    line();
+    // cadeado com a contagem
+    ctx.fillStyle = 'rgba(10, 6, 24, 0.85)';
+    ctx.strokeStyle = '#b06bff';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.roundRect(x - 36, y - 16, 72, 32, 8); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#e8d8ff';
+    ctx.font = 'bold 15px Orbitron, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`🔒 ${FLOOR_FIGHT_ROOMS - fightRoomsLeft()}/${FLOOR_FIGHT_ROOMS}`, x, y + 1);
+    ctx.restore();
+}
+
 // Portal para o próximo andar, girando no meio da sala final
 function drawPortal(p) {
     const t = district.steps;
@@ -996,14 +1084,15 @@ function makeCityVoid() {
 function updateDistrictBar() {
     const d = district;
     if (!d || !d.bar) return;
-    const left = d.rooms.filter(r => !r.cleared).length;
+    const left = fightRoomsLeft();
     const cash = `💰 ${d.credits}¢`;
     const mobs = fighters.filter(f => f.isMob && alive(f)).length + d.spawns.length + d.groups.reduce((n, g) => n + g.length, 0);
+    const room = `SALA ${Math.min(DISTRICT_ROOMS, d.cleared + (d.phase === 'fight' ? 1 : 0))}/${DISTRICT_ROOMS}`;
     const text = d.phase === 'fight'
-        ? `🏙️ ANDAR ${d.floor} · ${d.current.type === 'final' ? 'SALA FINAL' : d.current.type === 'elite' ? 'SALA DE ELITE' : 'SALA EM LUTA'} · ONDA ${Math.max(1, d.wave)}/${d.waves} · ${mobs} inimigos · ${cash}`
+        ? `🏙️ ${room} · ${d.current.type === 'final' ? 'CHEFE' : d.current.type === 'elite' ? 'ELITE' : `ONDA ${Math.max(1, d.wave)}/${d.waves}`} · ${mobs} inimigos · ${cash}`
         : d.phase === 'floorClear'
-            ? `🏙️ ANDAR ${d.floor} LIMPO · entrem no portal da sala final · ${cash}`
-            : `🏙️ ANDAR ${d.floor} · ${DISTRICT_WORLDS[d.world].name} · ${left} salas para limpar · ${d.kills} inimigos derrotados · ${cash}`;
+            ? (d.floor >= DISTRICT_FLOORS ? `🏙️ ${DISTRICT_ROOMS}/${DISTRICT_ROOMS} salas · DISTRITO LIVRE!` : `🏙️ ANDAR ${d.floor}/${DISTRICT_FLOORS} LIMPO · entrem no portal da sala do chefe · ${cash}`)
+            : `🏙️ ANDAR ${d.floor}/${DISTRICT_FLOORS} · ${DISTRICT_WORLDS[d.world].name} · ${d.cleared}/${DISTRICT_ROOMS} salas · ${left ? `${left} até o chefe` : 'chefe liberado!'} · ${cash}`;
     if (text !== d.barText) { d.bar.innerText = text; d.barText = text; }
 }
 
@@ -1111,7 +1200,7 @@ function drawMinimap() {
         const look = fighting ? { fill: 'rgba(255, 59, 107, 0.45)', line: '#ff3b6b', mark: '!', color: '#ffd0da' }
             : r.cleared ? { fill: 'rgba(109, 255, 138, 0.28)', line: '#6dff8a', mark: r.type === 'start' ? '⌂' : '✓', color: '#c8ffd4' }
             : { fill: 'rgba(60, 60, 90, 0.5)', line: '#7a7a9a', mark: '?', color: '#9a9ab8', dashed: true };
-        if (r.type === 'final') Object.assign(look, { mark: d.portal ? '◎' : DISTRICT_WORLDS[d.world].boss ? '👑' : '☠', color: d.portal ? '#ffd23f' : '#ffb347' });
+        if (r.type === 'final') Object.assign(look, { mark: d.portal ? '◎' : r.sealed ? '🔒' : '👑', color: d.portal ? '#ffd23f' : r.sealed ? '#b06bff' : '#ffb347' });
         if (r.type === 'elite' && !r.cleared && !fighting) Object.assign(look, { fill: 'rgba(255, 140, 40, 0.3)', line: '#ffb347', mark: '⚔', color: '#ffb347', dashed: !r.visited });
         if (r.type === 'shop') Object.assign(look, { fill: 'rgba(255, 210, 63, 0.25)', line: '#ffd23f', mark: '$', color: '#ffe9a0', dashed: !r.visited });
         if (r.type === 'clinic') {
@@ -1230,7 +1319,10 @@ const DISTRICT_TUNING = {
 
 // Dano de um jogador num inimigo do distrito, já com o ajuste do boneco e o limite por golpe
 function districtTunedDamage(target, amount, attacker) {
-    amount *= DISTRICT_TUNING.damage[attacker.characterType] || 1;
+    let mult = DISTRICT_TUNING.damage[attacker.characterType] || 1;
+    // Os cortes (Gear, Hades, Spark) são para limpar salas cheias: contra elites, chefes e torres o dano é o normal
+    if (mult < 1 && (target.isElite || target.isPylon)) mult = 1;
+    amount *= mult;
     // Molhado (água do Sharker): eletricidade machuca mais
     if (target.wetTimer > 0 && WET_ELECTRIC.includes(attacker.characterType)) amount *= WET_ELECTRIC_BONUS;
     if (!target.isElite) amount = Math.min(amount, target.maxHealth * DISTRICT_TUNING.hitCap);
@@ -1247,7 +1339,7 @@ const SPARK_CHAIN_SPLASH = 0.6;  // parte do dano do choque que os elos extras l
 function sparkChainLinks(spark, main) {
     const links = [];
     let from = main;
-    const pool = enemiesOf(spark).filter(e => e !== main && !e.isInsideOpponent);
+    const pool = enemiesOf(spark).filter(e => e !== main && !e.isInsideOpponent && !e.shielded);
     for (let i = 0; i < SPARK_CHAIN_EXTRA; i++) {
         let best = null, bestD = SPARK_CHAIN_HOP;
         for (const e of pool) {
@@ -1265,6 +1357,12 @@ function sparkChainLinks(spark, main) {
 const sparkSpecialBase = Fighter.prototype.handleSparkSpecial;
 Fighter.prototype.handleSparkSpecial = function () {
     if (!match.district || !this.isChannelingSpecial) return sparkSpecialBase.call(this);
+    // Preso na Matriarca com escudo (a torre de antes caiu): o choque pula para uma torre ou outro inimigo perto
+    if (this.channelTarget && this.channelTarget.shielded) {
+        const free = enemiesOf(this).filter(e => !e.shielded && !(e.spawnTimer > 0) && distance(this, e) <= SPARK_CHAIN_RANGE)
+            .sort((a, b) => distance(this, a) - distance(this, b))[0];
+        if (free) this.channelTarget = free;
+    }
     const damage = this.channelingDamage; // o choque base dobra o dano depois de bater; os elos usam o valor de antes
     sparkSpecialBase.call(this);
     const main = this.channelTarget;

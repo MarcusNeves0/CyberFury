@@ -975,3 +975,55 @@ function updateMatriHud(boss) {
     const text = boss.isDead ? '' : boss.reboot > 0 ? '⟳ REINICIANDO...' : boss.exposed > 0 ? `⚠ EXPOSTA: ${(boss.exposed / 60).toFixed(1)}s` : `🛡 ESCUDO: ${up} ${up === 1 ? 'torre' : 'torres'}`;
     setIfChanged(H.shield, 'innerText', text);
 }
+
+// =====================================================================
+// A Matriarca no Distrito Zero (chefe da Neon City)
+// =====================================================================
+// A mesma luta do Boss Battle (torres de escudo, lasers, drones, glitch e, com 2+ jogadores, o hack), sem a
+// abertura de cinema. Conta como chefe do distrito: barra no alto, recompensa, e a sala fica limpa quando ela cai.
+// A vida segue a das elites (d.eliteScale) e o dano cresce com as salas, como os outros chefes.
+const DISTRICT_MATRI_HP = 700;         // vida base (sala 1, um jogador)
+const DISTRICT_MATRI_PYLON_HP = 60;    // vida de cada torre (por jogador)
+const DISTRICT_MATRI_PYLONS = [2, 2, 3]; // torres por ciclo (no Boss Battle são 3, 3 e 4)
+const DISTRICT_MATRI_EXPOSED = 240;    // passos a mais exposta (12 s no total): o distrito não tem time de 3
+
+ELITE_TYPES.matriarca = { name: 'Matriarca' }; // nome no aviso de "BOSS!"
+
+class DistrictMatriarca extends Matriarca {
+    constructor(x, y, scale, humans) {
+        super(x, y, humans);
+        this.isMob = true;           // inimigo do distrito (alvo dos pets, conta para limpar a sala)
+        this.isElite = true;         // sem limite de dano por golpe; ao cair, recompensa de chefe
+        this.isDistrictBoss = true;
+        this.mods = [];
+        this.armor = 0;
+        this.maxHealth = Math.round(DISTRICT_MATRI_HP * scale.hp * (1 + 0.5 * (humans - 1)));
+        this.health = this.maxHealth;
+        this.power = scale.damage;
+    }
+
+    update() {
+        const wasExposed = this.exposed > 0;
+        super.update();
+        if (!wasExposed && this.exposed > 0) this.exposed += DISTRICT_MATRI_EXPOSED;
+    }
+
+    // Torres do tamanho do distrito, e também inimigos do distrito (os pets e a mira acham elas)
+    raisePylons(instant = false) {
+        super.raisePylons(instant);
+        // Menos torres que no Boss Battle: as que sobram nem chegam a subir
+        const extra = this.pylons.slice(DISTRICT_MATRI_PYLONS[this.phase]);
+        fighters = fighters.filter(f => !extra.includes(f));
+        this.pylons = this.pylons.slice(0, DISTRICT_MATRI_PYLONS[this.phase]);
+        for (const p of this.pylons) {
+            p.isMob = true;
+            p.maxHealth = p.health = DISTRICT_MATRI_PYLON_HP * this.teamSize;
+        }
+    }
+
+    strike(e, damage, effect, pushDir, force) {
+        return super.strike(e, damage * this.power, effect, pushDir, force);
+    }
+
+    drawWarnings() { } // os avisos dela já são desenhados pelo boss.js (drawBossWarnings)
+}

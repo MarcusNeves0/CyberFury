@@ -836,7 +836,7 @@ function resetBossMode() {
 
 // Depois de tudo se mexer: efeitos do chefe e o relógio da luta
 function updateBossWorld() {
-    if (!match.boss) return;
+    if (!match.boss && !(match.district && bossOf())) return; // no distrito: só com a Matriarca na sala
     bossFightSteps++;
     for (const f of bossFx.flames) { f.x += f.vx; f.y += f.vy; f.life++; }
     bossFx.flames = bossFx.flames.filter(f => f.life < f.max);
