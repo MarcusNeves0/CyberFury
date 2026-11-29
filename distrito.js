@@ -71,6 +71,7 @@ function createDistrictFighters() {
         f.dash = null;
         fighters.push(f);
     });
+    createPets(); // cada jogador com o pet que escolheu (pets.js)
 }
 
 function startDistrict() {
@@ -84,6 +85,7 @@ function startDistrict() {
 
 function resetDistrict() {
     district = null;
+    resetPets();
 }
 
 // --- Geração do andar ---
@@ -340,6 +342,7 @@ function updateDistrict() {
     if (!d) return;
     d.steps++;
     slowEnergyGain();
+    updatePets();
     updateDashes();
     updateCapsules();
     updateChips();
@@ -1040,6 +1043,7 @@ function drawDistrictOverlay() {
     const d = district;
     if (!d) return;
     drawSparkChainFallback();
+    drawPets();
     for (const f of fighters) {
         if (f.isMob || !alive(f) || f.dashCharges === undefined) continue;
         const charges = f.dashMax || DASH_CHARGES;
@@ -1227,6 +1231,8 @@ const DISTRICT_TUNING = {
 // Dano de um jogador num inimigo do distrito, já com o ajuste do boneco e o limite por golpe
 function districtTunedDamage(target, amount, attacker) {
     amount *= DISTRICT_TUNING.damage[attacker.characterType] || 1;
+    // Molhado (água do Sharker): eletricidade machuca mais
+    if (target.wetTimer > 0 && WET_ELECTRIC.includes(attacker.characterType)) amount *= WET_ELECTRIC_BONUS;
     if (!target.isElite) amount = Math.min(amount, target.maxHealth * DISTRICT_TUNING.hitCap);
     return amount;
 }

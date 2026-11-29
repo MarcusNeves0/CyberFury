@@ -300,6 +300,16 @@
             <button id="stage-start" class="hub-start">LUTAR! ▶</button>
         </div>
 
+        <!-- Distrito Zero: depois do lutador, cada jogador escolhe um pet (pets.js monta os cards) -->
+        <div id="pet-screen" class="overlay hidden">
+            <div class="hub-setup-header">
+                <button id="back-to-fighters" class="back-button">◀ Lutadores</button>
+                <h2 id="pet-title" class="hub-setup-title">ESCOLHA SEU PET</h2>
+            </div>
+            <div id="pet-picks" class="selection-picks stage-picks"></div>
+            <div id="pet-options" class="pet-options"></div>
+        </div>
+
         <div id="loading-screen" class="overlay hidden">
             <div class="loading-controls">
                 <h3>Controles</h3>
@@ -376,6 +386,7 @@
     <script src="inimigos.js"></script>
     <script src="chefes-distrito.js"></script>
     <script src="distrito.js"></script>
+    <script src="pets.js"></script> <!-- pets do Distrito Zero -->
     <script src="boss.js"></script>
     <script src="matriarca.js"></script>
     <script src="ai.js"></script>

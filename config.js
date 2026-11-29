@@ -9,6 +9,7 @@ const ctx = canvas.getContext('2d');
 const gameContainer = document.getElementById('game-container');
 const hubScreen = document.getElementById('hub-screen');
 const pauseScreen = document.getElementById('pause-screen');
+const petScreen = document.getElementById('pet-screen');
 const selectionScreen = document.getElementById('character-selection');
 const selectionTitle = document.getElementById('selection-title');
 const loadingScreen = document.getElementById('loading-screen');

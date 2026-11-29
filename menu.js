@@ -5,7 +5,7 @@
 // Caminho: tela inicial (Solo, Multiplayer ou Boss Battle) -> submenu do caminho -> lutadores -> arena (e chefe) -> luta
 const stageScreen = document.getElementById('stage-screen');
 function showScreen(screen) {
-    for (const s of [hubScreen, selectionScreen, stageScreen, loadingScreen, gameOverScreen]) {
+    for (const s of [hubScreen, selectionScreen, stageScreen, petScreen, loadingScreen, gameOverScreen]) {
         s.classList.toggle('hidden', s !== screen);
     }
 }
@@ -133,6 +133,11 @@ function menuBack() {
     if (pauseOpen()) { pauseBack(); return; } // menu do ESC aberto: volta nele (pausa.js)
     if (!loadingScreen.classList.contains('hidden')) return;
     if (!stageScreen.classList.contains('hidden')) { match.picks = []; openSelection(); return; }
+    // Tela de pets: desfaz o pet do jogador anterior; sem nenhum, volta para a escolha do último lutador
+    if (!petScreen.classList.contains('hidden')) {
+        if (match.pets.length) { match.pets.pop(); openPetSelection(); } else { match.picks.pop(); openSelection(); }
+        return;
+    }
     if (!selectionScreen.classList.contains('hidden')) {
         // Com vários jogadores, desfaz a escolha do anterior; sem ninguém escolhido, volta ao submenu
         if (match.picks.length) { match.picks.pop(); openSelection(); } else backToSetup();
@@ -568,7 +573,7 @@ function setupSelectionScreen() {
             if (match.picks.length < match.humans) {
                 openSelection(); // vez do próximo jogador
             } else {
-                if (match.district) startGame(); // Distrito Zero: as salas já são da Neon City
+                if (match.district) { match.pets = []; openPetSelection(); } // Distrito Zero: agora o pet (pets.js)
                 else openStage(); // todos escolheram: agora a arena
             }
         });

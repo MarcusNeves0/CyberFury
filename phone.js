@@ -118,6 +118,7 @@ const PHONE_MENU_THRESHOLD = 0.5;
 function phoneMenuInput(seat, msg) {
     if (!loadingScreen.classList.contains('hidden')) return;
     if (gameState === 'SELECT' && activePlayers()[match.picks.length] !== seat.player) return;
+    if (gameState === 'PET' && activePlayers()[match.pets.length] !== seat.player) return;
     // Primeiro toque numa tela nova: só acende o primeiro item
     const items = menuFocusables();
     if (!items.includes(padFocus)) {
@@ -149,6 +150,7 @@ setInterval(() => {
     for (const seat of phones.values()) {
         if (!seat.menuDirection || Date.now() < seat.menuRepeatAt) continue;
         if (gameState === 'SELECT' && activePlayers()[match.picks.length] !== seat.player) continue;
+        if (gameState === 'PET' && activePlayers()[match.pets.length] !== seat.player) continue;
         moveFocus(seat.menuMove.dx, seat.menuMove.dy);
         seat.menuRepeatAt = Date.now() + 150;
     }
@@ -160,6 +162,10 @@ function phoneScreenFor(seat) {
     if (gameState === 'FIGHT') return { s: 'fight' };
     if (gameState === 'SELECT') {
         const turn = match.picks.length;
+        return { s: 'select', mine: activePlayers()[turn] === seat.player, turn: turn + 1 };
+    }
+    if (gameState === 'PET') {
+        const turn = match.pets.length;
         return { s: 'select', mine: activePlayers()[turn] === seat.player, turn: turn + 1 };
     }
     if (!gameOverScreen.classList.contains('hidden')) return { s: 'over' };

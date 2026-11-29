@@ -262,6 +262,15 @@ Antes de entrar na partida, cada jogador escolhe um pet que o acompanha. Os pets
 | **Dragão** | joga bolas de fogo nos inimigos |
 | **Ball** | fica quicando nos inimigos: pouco dano, mas não para de rebater |
 
+**Feito (`pets.js`):** a tela de pets aparece depois da escolha do lutador. Com vários jogadores, cada um escolhe na sua vez; também dá para escolher "Sorteio". O pet voa do lado do dono, não leva dano e o dano dele cresce junto com a vida dos inimigos.
+- **Mecha Duck:** hackeia as balas inimigas perto do dono. Elas trocam de lado e vão nos inimigos. Também desmancha os novelos do Gatuno. Sem balas no ar, trava um inimigo por 0,75 s.
+- **Sand Cat:** areia em área a cada 4 s. Os inimigos ficam **cegos** por 3 s: andam perdidos e o golpe ou tiro sai para um lado qualquer. Nas elites e chefes, o efeito dura a metade.
+- **Sharker:** jato d'água em área a cada 3,3 s. Empurra, deixa lento e **Molhado** por 6 s; molhado, o inimigo leva +50% de dano elétrico (Spark e Kairo).
+- **1010** (o drone): laser no inimigo mais perto, a cada 0,66 s.
+- **Dragão:** bola de fogo a cada 3 s, que explode em área. O alvo direto fica queimando.
+- **Ball:** quica de inimigo em inimigo sem parar; sem inimigos, roda em volta do dono.
+- Sozinhos, com o jogador parado, os pets de dano matam de 4 a 8 inimigos por minuto. Os de suporte (pato e gato) quase não matam: o forte deles é o efeito.
+
 ---
 
 ## 12. Cooperativo: cair e reviver
