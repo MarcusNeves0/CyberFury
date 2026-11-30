@@ -38,20 +38,25 @@ const ROOM_KILL_ENERGY = 10;   // energia da ultimate por inimigo derrotado (ant
 // ~30% mais rápido (as cartas de cibernética vão poder somar mais por cima).
 const DISTRICT_ENERGY_RATE = 0.3;
 const DISTRICT_ATTACK_SPEED = 0.75; // recarga do golpe multiplicada por isto
-const ELITE_HP_GROWTH = 0.03; // vida a mais das elites e chefes a cada sala de dificuldade (os comuns crescem 0.15)
+const ELITE_HP_GROWTH = 0.03; // vida a mais das elites e chefes a cada andar (os comuns crescem 0.15)
 // Andar
 const FLOOR_COLS = 4, FLOOR_ROWS = 3; // grade onde as salas são sorteadas
 // Área andável de cada sala (o mesmo papel da arena): pequena, média ou grande
 const ROOM_SIZES = { small: { w: 760, h: 440 }, medium: { w: 900, h: 520 }, large: { w: 1060, h: 580 } };
 const ROOM_WALL = 22;                 // mureta em volta da sala (desenhada pelo piso)
 const CELL_X = 1060 + 340, CELL_Y = 580 + 300; // casa da grade: cabe a sala grande + passarela
-// A run: 3 andares (um em cada mundo, em ordem sorteada), 5 salas de luta em cada (3 comuns, 1 elite e o chefe).
-// 15 salas no total; derrotar o 3º chefe ganha o distrito. A clínica não conta. Os vendedores ficam na sala
-// inicial de cada andar (vendedores.js).
-const DISTRICT_FLOORS = 3;
-const FLOOR_FIGHT_ROOMS = 4;             // salas de luta antes do chefe (uma delas é a elite)
-const FLOOR_ROOMS = FLOOR_FIGHT_ROOMS + 3; // + início (com os vendedores), chefe e clínica
-const DISTRICT_ROOMS = DISTRICT_FLOORS * (FLOOR_FIGHT_ROOMS + 1);
+// A run: 15 andares, 5 em cada mundo (Neon City, Teias e Casa do Gato, em ordem sorteada). O mundo só troca
+// depois do chefe: os andares 5, 10 e 15 terminam na sala do chefe; nos outros, a última sala é uma luta mais dura
+// que abre o portal. Derrotar o chefe do andar 15 ganha o distrito. Os vendedores ficam na sala inicial de todo
+// andar (vendedores.js).
+const DISTRICT_FLOORS = 15;
+const FLOORS_PER_WORLD = 5;
+const FLOOR_FIGHT_ROOMS = 2;             // salas de luta antes da sala final do andar (a do chefe ou a da saída)
+const isBossFloor = n => n % FLOORS_PER_WORLD === 0;
+// Salas do andar: início, as de luta, a final e, nos andares de chefe, uma clínica para curar antes da luta
+const floorRoomCount = n => FLOOR_FIGHT_ROOMS + 2 + (isBossFloor(n) ? 1 : 0);
+// Elite: no 2º e no 4º andar de cada mundo (no lugar de uma das salas de luta)
+const floorHasElite = n => n % FLOORS_PER_WORLD === 2 || n % FLOORS_PER_WORLD === 4;
 const FLOOR_EXTRA_LINKS = 0.55;       // chance de passagem extra entre duas salas vizinhas
 const FLOOR_MARGIN = 260;             // vazio em volta do andar
 const CORRIDOR_HALF = 74;             // meia largura da passarela
@@ -139,14 +144,14 @@ function generateFloor(count, floorN = 1, worldId = 'neon') {
     const degree = r => neighbors(r).length;
     const spare = rooms.filter(r => r.type === 'combat')
         .sort((a, b) => (degree(a) === 1 ? 0 : 1) - (degree(b) === 1 ? 0 : 1) || (mainPath.has(a) - mainPath.has(b)) || (Math.random() - 0.5));
-    for (const special of ['clinic']) {
+    for (const special of isBossFloor(floorN) ? ['clinic'] : []) {
         const room = spare.shift();
         if (room && rooms.filter(r => r.type === 'combat').length > 2) room.type = special;
     }
-    // Elite: uma por andar (duas a partir do andar 3), de preferência fora do caminho principal
+    // Elite: no 2º e no 4º andar de cada mundo, de preferência fora do caminho principal
     // (e longe da sala inicial: não é a primeira luta do andar)
     const eliteSpare = rooms.filter(r => r.type === 'combat').sort((a, b) => ((dist.get(a) < 2) - (dist.get(b) < 2)) || (mainPath.has(a) - mainPath.has(b)) || (Math.random() - 0.5));
-    for (let i = 0; i < 1; i++) {
+    for (let i = 0; i < (floorHasElite(floorN) ? 1 : 0); i++) {
         const room = eliteSpare.shift();
         if (room && rooms.filter(r => r.type === 'combat').length > 1) room.type = 'elite';
     }
@@ -271,17 +276,18 @@ function corridorMouth(c, room) {
 function startFloor(n) {
     const d = district;
     d.floor = n;
-    // Mundo do andar: cada andar é um mundo, na ordem sorteada no começo da run
-    d.world = d.worldOrder[n - 1] || DISTRICT_WORLD_POOL[0];
+    // Mundo do andar: 5 andares em cada mundo, na ordem sorteada no começo da run (troca depois do chefe)
+    const newWorld = n > 1 && (n - 1) % FLOORS_PER_WORLD === 0;
+    d.world = d.worldOrder[Math.floor((n - 1) / FLOORS_PER_WORLD)] || DISTRICT_WORLD_POOL[0];
     d.voidPattern = null;
     // Sorteia até sair um andar com todas as salas (na grade pequena, às vezes o sorteio não cabe)
     let floor = null;
     for (let tries = 0; tries < 20; tries++) {
-        floor = generateFloor(FLOOR_ROOMS, n, d.world);
-        if (floor.rooms.length === FLOOR_ROOMS && floor.rooms.filter(r => r.type === 'combat' || r.type === 'elite').length === FLOOR_FIGHT_ROOMS) break;
+        floor = generateFloor(floorRoomCount(n), n, d.world);
+        if (floor.rooms.length === floorRoomCount(n) && floor.rooms.filter(r => r.type === 'combat' || r.type === 'elite').length === FLOOR_FIGHT_ROOMS) break;
     }
     Object.assign(d, floor);
-    d.final.sealed = true; // a sala do chefe só abre com as outras salas de luta limpas
+    d.final.sealed = true; // a sala final (do chefe ou da saída) só abre com as outras salas de luta limpas
     resetBossMode(); // drones, avisos e feixes da Matriarca do andar anterior
     d.walkable = null; // área andável do andar novo (montada no primeiro uso)
     // O que o setupArena faria, mas para o andar inteiro
@@ -330,7 +336,8 @@ function startFloor(n) {
     });
     bringTurrets(d.start);
     d.cam = null; // a câmera pula direto para o grupo
-    announcer.call(`FLOOR ${n}`, { color: '#3ff6ff', priority: 2, sub: DISTRICT_WORLDS[d.world].name });
+    const worldFloor = (n - 1) % FLOORS_PER_WORLD + 1;
+    announcer.call(`FLOOR ${n}`, { color: '#3ff6ff', priority: 2, sub: newWorld ? `NOVO MUNDO: ${DISTRICT_WORLDS[d.world].name}` : isBossFloor(n) ? `${DISTRICT_WORLDS[d.world].name} · ANDAR DO CHEFE` : `${DISTRICT_WORLDS[d.world].name} · ${worldFloor}/${FLOORS_PER_WORLD}` });
 }
 
 // A arena (onde as habilidades, os tiros e o locutor se baseiam) é sempre a sala atual
@@ -426,8 +433,8 @@ function lockRoom(room, entrant) {
     });
     bringTurrets(room);
     vendorsOnRoomStart(); // Escudo do Bruto volta cheio
-    // Dificuldade: cresce a cada sala limpa e a cada andar; mais jogadores, mais inimigos; a sala final é mais dura
-    const n = d.cleared + 1; // sala 1 a 15 da run
+    // Dificuldade: cresce a cada andar; mais jogadores, mais inimigos; a sala final do andar é mais dura
+    const n = d.floor; // andar 1 a 15 da run
     const humans = fighters.filter(f => !f.isMob).length;
     const final = room.type === 'final';
     // 2 ondas com 15 inimigos no total (mais 50% por jogador a mais), divididos ao acaso: cada onda fica com 40% a 60%.
@@ -448,7 +455,7 @@ function lockRoom(room, entrant) {
     d.delay = ROOM_INTRO;
     sfx.play('defense_break');
     const bossKind = DISTRICT_WORLDS[d.world].boss;
-    if (final && bossKind) {
+    if (final && bossKind && isBossFloor(d.floor)) {
         startBossFight(room, bossKind);
         announcer.call('BOSS!', { color: '#ff3b6b', priority: 3, sub: ELITE_TYPES[bossKind].name.toUpperCase() });
         return;
@@ -578,17 +585,21 @@ function roomCleared() {
             return;
         }
         d.portal = { x: room.cx, y: room.cy };
-        announcer.call('FLOOR CLEARED!', { color: '#ffd23f', priority: 3, sub: 'ENTREM NO PORTAL' });
+        announcer.call('FLOOR CLEARED!', { color: '#ffd23f', priority: 3, sub: isBossFloor(d.floor) ? 'O PORTAL LEVA PARA O PRÓXIMO MUNDO' : 'ENTREM NO PORTAL' });
     } else {
         d.phase = 'explore';
         const left = fightRoomsLeft();
         if (left === 0 && d.final.sealed) {
             d.final.sealed = false;
             d.walkable = null; // a passarela do chefe passa a ser andável
-            sfx.play('boss_roar');
-            announcer.call('BOSS ROOM OPEN!', { color: '#ff3b6b', priority: 3, sub: 'A SALA DO CHEFE ABRIU' });
+            if (isBossFloor(d.floor)) {
+                sfx.play('boss_roar');
+                announcer.call('BOSS ROOM OPEN!', { color: '#ff3b6b', priority: 3, sub: 'A SALA DO CHEFE ABRIU' });
+            } else {
+                announcer.call('EXIT OPEN!', { color: '#ffb347', priority: 3, sub: 'A SALA FINAL ABRIU' });
+            }
         } else {
-            announcer.call('ROOM CLEARED!', { color: '#6dff8a', priority: 2, sub: `MAIS ${left} ATÉ O CHEFE` });
+            announcer.call('ROOM CLEARED!', { color: '#6dff8a', priority: 2, sub: `MAIS ${left} ATÉ ${isBossFloor(d.floor) ? 'O CHEFE' : 'A SALA FINAL'}` });
         }
     }
 }
@@ -792,7 +803,7 @@ function districtVictory() {
     announcer.say('winner');
     const d = district;
     const s = Math.floor(d.steps / 60);
-    winText.innerText = `DISTRITO ZERO LIVRE!\n${DISTRICT_ROOMS} salas · ${DISTRICT_FLOORS} chefes · ${d.kills} inimigos · ⏱ ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    winText.innerText = `DISTRITO ZERO LIVRE!\n${DISTRICT_FLOORS} andares · ${DISTRICT_FLOORS / FLOORS_PER_WORLD} chefes · ${d.kills} inimigos · ⏱ ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
     winText.style.color = '#ffd23f';
 }
 
@@ -806,7 +817,7 @@ function districtCheckGameOver() {
     announcer.say('game_over');
     const d = district;
     const s = Math.floor(d.steps / 60);
-    winText.innerText = `DISTRITO ZERO\n${match.humans > 1 ? 'Vocês chegaram' : 'Você chegou'} ao andar ${d.floor} · ${d.cleared}/${DISTRICT_ROOMS} salas · ${d.kills} inimigos · ⏱ ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    winText.innerText = `DISTRITO ZERO\n${match.humans > 1 ? 'Vocês chegaram' : 'Você chegou'} ao andar ${d.floor}/${DISTRICT_FLOORS} · ${d.kills} inimigos · ⏱ ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
     winText.style.color = '#ff3b6b';
 }
 
@@ -1088,12 +1099,16 @@ function updateDistrictBar() {
     const left = fightRoomsLeft();
     const cash = `💰 ${d.credits}¢`;
     const mobs = fighters.filter(f => f.isMob && alive(f)).length + d.spawns.length + d.groups.reduce((n, g) => n + g.length, 0);
-    const room = `SALA ${Math.min(DISTRICT_ROOMS, d.cleared + (d.phase === 'fight' ? 1 : 0))}/${DISTRICT_ROOMS}`;
+    const boss = isBossFloor(d.floor);
+    const floor = `ANDAR ${d.floor}/${DISTRICT_FLOORS}`;
+    const what = !d.current ? '' : d.current.type === 'final' ? (boss ? 'CHEFE' : 'SALA FINAL') : d.current.type === 'elite' ? 'ELITE' : `ONDA ${Math.max(1, d.wave)}/${d.waves}`;
+    const world = `${DISTRICT_WORLDS[d.world].name} ${(d.floor - 1) % FLOORS_PER_WORLD + 1}/${FLOORS_PER_WORLD}`;
+    const goal = boss ? (left ? `${left} até o chefe` : 'chefe liberado!') : (left ? `${left} até a sala final` : 'sala final liberada!');
     const text = d.phase === 'fight'
-        ? `🏙️ ${room} · ${d.current.type === 'final' ? 'CHEFE' : d.current.type === 'elite' ? 'ELITE' : `ONDA ${Math.max(1, d.wave)}/${d.waves}`} · ${mobs} inimigos · ${cash}`
+        ? `🏙️ ${floor} · ${what} · ${mobs} inimigos · ${cash}`
         : d.phase === 'floorClear'
-            ? (d.floor >= DISTRICT_FLOORS ? `🏙️ ${DISTRICT_ROOMS}/${DISTRICT_ROOMS} salas · DISTRITO LIVRE!` : `🏙️ ANDAR ${d.floor}/${DISTRICT_FLOORS} LIMPO · entrem no portal da sala do chefe · ${cash}`)
-            : `🏙️ ANDAR ${d.floor}/${DISTRICT_FLOORS} · ${DISTRICT_WORLDS[d.world].name} · ${d.cleared}/${DISTRICT_ROOMS} salas · ${left ? `${left} até o chefe` : 'chefe liberado!'} · ${cash}`;
+            ? (d.floor >= DISTRICT_FLOORS ? `🏙️ ${floor} · DISTRITO LIVRE!` : `🏙️ ${floor} LIMPO · entrem no portal · ${cash}`)
+            : `🏙️ ${floor} · ${world} · ${goal} · ${cash}`;
     if (text !== d.barText) { d.bar.innerText = text; d.barText = text; }
 }
 
@@ -1202,7 +1217,7 @@ function drawMinimap() {
         const look = fighting ? { fill: 'rgba(255, 59, 107, 0.45)', line: '#ff3b6b', mark: '!', color: '#ffd0da' }
             : r.cleared ? { fill: 'rgba(109, 255, 138, 0.28)', line: '#6dff8a', mark: r.type === 'start' ? '⌂' : '✓', color: '#c8ffd4' }
             : { fill: 'rgba(60, 60, 90, 0.5)', line: '#7a7a9a', mark: '?', color: '#9a9ab8', dashed: true };
-        if (r.type === 'final') Object.assign(look, { mark: d.portal ? '◎' : r.sealed ? '🔒' : '👑', color: d.portal ? '#ffd23f' : r.sealed ? '#b06bff' : '#ffb347' });
+        if (r.type === 'final') Object.assign(look, { mark: d.portal ? '◎' : r.sealed ? '🔒' : isBossFloor(d.floor) ? '👑' : '⚑', color: d.portal ? '#ffd23f' : r.sealed ? '#b06bff' : '#ffb347' });
         if (r.type === 'elite' && !r.cleared && !fighting) Object.assign(look, { fill: 'rgba(255, 140, 40, 0.3)', line: '#ffb347', mark: '⚔', color: '#ffb347', dashed: !r.visited });
         if (r.type === 'start') Object.assign(look, { fill: 'rgba(255, 210, 63, 0.25)', line: '#ffd23f', mark: '$', color: '#ffe9a0' }); // os vendedores
         if (r.type === 'clinic') {
@@ -1562,7 +1577,7 @@ function startEliteFight(room, humans) {
     const d = district;
     const kind = ELITE_BY_STYLE[room.style] || 'abomination';
     const ids = Object.keys(ELITE_MODIFIERS).sort(() => Math.random() - 0.5);
-    const mods = ids.slice(0, d.floor >= 3 ? 2 : 1);
+    const mods = ids.slice(0, d.floor > 2 * FLOORS_PER_WORLD ? 2 : 1); // no último mundo, dois modificadores
     d.waves = 1;
     d.wave = 1;
     d.waveSize = ELITE_ESCORT + 2 * (humans - 1);
