@@ -51,10 +51,10 @@ const CELL_X = 1060 + 340, CELL_Y = 580 + 300; // casa da grade: cabe a sala gra
 // andar (vendedores.js).
 const DISTRICT_FLOORS = 15;
 const FLOORS_PER_WORLD = 5;
-const FLOOR_FIGHT_ROOMS = 2;             // salas de luta antes da sala final do andar (a do chefe ou a da saída)
+const FLOOR_ROOMS_MIN = 5, FLOOR_ROOMS_MAX = 9; // salas do andar (todas, contando início e final), sorteado
 const isBossFloor = n => n % FLOORS_PER_WORLD === 0;
-// Salas do andar: início, as de luta, a final e, nos andares de chefe, uma clínica para curar antes da luta
-const floorRoomCount = n => FLOOR_FIGHT_ROOMS + 2 + (isBossFloor(n) ? 1 : 0);
+// Salas do andar: início (vendedores), a final (chefe ou saída), as de luta e, nos andares de chefe, uma clínica
+const floorRoomCount = () => FLOOR_ROOMS_MIN + Math.floor(Math.random() * (FLOOR_ROOMS_MAX - FLOOR_ROOMS_MIN + 1));
 // Elite: no 2º e no 4º andar de cada mundo (no lugar de uma das salas de luta)
 const floorHasElite = n => n % FLOORS_PER_WORLD === 2 || n % FLOORS_PER_WORLD === 4;
 const FLOOR_EXTRA_LINKS = 0.55;       // chance de passagem extra entre duas salas vizinhas
@@ -282,12 +282,13 @@ function startFloor(n) {
     d.voidPattern = null;
     // Sorteia até sair um andar com todas as salas (na grade pequena, às vezes o sorteio não cabe)
     let floor = null;
+    const count = floorRoomCount();
     for (let tries = 0; tries < 20; tries++) {
-        floor = generateFloor(floorRoomCount(n), n, d.world);
-        if (floor.rooms.length === floorRoomCount(n) && floor.rooms.filter(r => r.type === 'combat' || r.type === 'elite').length === FLOOR_FIGHT_ROOMS) break;
+        floor = generateFloor(count, n, d.world);
+        if (floor.rooms.length === count) break;
     }
     Object.assign(d, floor);
-    d.final.sealed = true; // a sala final (do chefe ou da saída) só abre com as outras salas de luta limpas
+    // A sala final não tranca: o grupo vai aonde quiser (o minimapa sempre mostra onde ela fica)
     resetBossMode(); // drones, avisos e feixes da Matriarca do andar anterior
     d.walkable = null; // área andável do andar novo (montada no primeiro uso)
     // O que o setupArena faria, mas para o andar inteiro
@@ -588,23 +589,11 @@ function roomCleared() {
         announcer.call('FLOOR CLEARED!', { color: '#ffd23f', priority: 3, sub: isBossFloor(d.floor) ? 'O PORTAL LEVA PARA O PRÓXIMO MUNDO' : 'ENTREM NO PORTAL' });
     } else {
         d.phase = 'explore';
-        const left = fightRoomsLeft();
-        if (left === 0 && d.final.sealed) {
-            d.final.sealed = false;
-            d.walkable = null; // a passarela do chefe passa a ser andável
-            if (isBossFloor(d.floor)) {
-                sfx.play('boss_roar');
-                announcer.call('BOSS ROOM OPEN!', { color: '#ff3b6b', priority: 3, sub: 'A SALA DO CHEFE ABRIU' });
-            } else {
-                announcer.call('EXIT OPEN!', { color: '#ffb347', priority: 3, sub: 'A SALA FINAL ABRIU' });
-            }
-        } else {
-            announcer.call('ROOM CLEARED!', { color: '#6dff8a', priority: 2, sub: `MAIS ${left} ATÉ ${isBossFloor(d.floor) ? 'O CHEFE' : 'A SALA FINAL'}` });
-        }
+        announcer.call('ROOM CLEARED!', { color: '#6dff8a', priority: 2 });
     }
 }
 
-// Salas de luta do andar ainda não limpas (sem contar a do chefe)
+// Salas de luta do andar ainda não limpas (sem contar a final)
 function fightRoomsLeft() {
     return district.rooms.filter(r => (r.type === 'combat' || r.type === 'elite') && !r.cleared).length;
 }
@@ -716,8 +705,8 @@ function districtClamp(f) {
         return;
     }
     const areas = d.walkable || (d.walkable = [
-        ...d.rooms.filter(r => !r.sealed).map(r => ({ left: r.x0, top: r.y0, right: r.x1, bottom: r.y1 })),
-        ...d.corridors.map(sealedWalk),
+        ...d.rooms.map(r => ({ left: r.x0, top: r.y0, right: r.x1, bottom: r.y1 })),
+        ...d.corridors.map(c => c.walk),
     ]);
     let best = null, bestD = Infinity;
     for (const r of areas) {
@@ -727,14 +716,6 @@ function districtClamp(f) {
         if (dd < bestD) { best = p; bestD = dd; }
     }
     if (best) { f.x = best.x; f.y = best.y; }
-}
-
-// Passarela que leva à sala do chefe trancada: anda-se por ela, mas para antes da porta
-function sealedWalk(c) {
-    const w = { ...c.walk };
-    if (c.a.sealed) { if (c.horizontal) w.left = c.a.x1 + 40; else w.top = c.a.y1 + 40; }
-    if (c.b.sealed) { if (c.horizontal) w.right = c.b.x0 - 40; else w.bottom = c.b.y0 - 40; }
-    return w;
 }
 
 // --- Dash ---
@@ -889,7 +870,6 @@ function drawDistrictWorld() {
     }
     // Barreiras da sala em luta
     if (d.locked) for (const c of d.current.links) drawBarrier(c, d.current);
-    if (d.final.sealed) for (const c of d.final.links) drawBossSeal(c, d.final);
     if (d.portal) drawPortal(d.portal);
 }
 
@@ -987,39 +967,6 @@ function drawBarrier(c, room) {
     ctx.restore();
 }
 
-// Porta da sala do chefe trancada: barreira roxa com cadeado e quantas salas já foram limpas
-function drawBossSeal(c, room) {
-    const m = corridorMouth(c, room);
-    const out = c.horizontal ? (room === c.a ? 1 : -1) : 0, outY = c.horizontal ? 0 : (room === c.a ? 1 : -1);
-    const x = m.x + out * 30, y = m.y + outY * 30;
-    const pulse = 0.6 + 0.4 * Math.sin(district.steps * 0.1);
-    ctx.save();
-    ctx.lineCap = 'round';
-    const line = () => {
-        ctx.beginPath();
-        if (c.horizontal) { ctx.moveTo(x, y - CORRIDOR_HALF + 4); ctx.lineTo(x, y + CORRIDOR_HALF - 4); }
-        else { ctx.moveTo(x - CORRIDOR_HALF + 4, y); ctx.lineTo(x + CORRIDOR_HALF - 4, y); }
-        ctx.stroke();
-    };
-    ctx.strokeStyle = `rgba(176, 107, 255, ${0.3 * pulse})`;
-    ctx.lineWidth = 18;
-    line();
-    ctx.strokeStyle = '#b06bff';
-    ctx.lineWidth = 4;
-    line();
-    // cadeado com a contagem
-    ctx.fillStyle = 'rgba(10, 6, 24, 0.85)';
-    ctx.strokeStyle = '#b06bff';
-    ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.roundRect(x - 36, y - 16, 72, 32, 8); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#e8d8ff';
-    ctx.font = 'bold 15px Orbitron, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(`🔒 ${FLOOR_FIGHT_ROOMS - fightRoomsLeft()}/${FLOOR_FIGHT_ROOMS}`, x, y + 1);
-    ctx.restore();
-}
-
 // Portal para o próximo andar, girando no meio da sala final
 function drawPortal(p) {
     const t = district.steps;
@@ -1103,7 +1050,7 @@ function updateDistrictBar() {
     const floor = `ANDAR ${d.floor}/${DISTRICT_FLOORS}`;
     const what = !d.current ? '' : d.current.type === 'final' ? (boss ? 'CHEFE' : 'SALA FINAL') : d.current.type === 'elite' ? 'ELITE' : `ONDA ${Math.max(1, d.wave)}/${d.waves}`;
     const world = `${DISTRICT_WORLDS[d.world].name} ${(d.floor - 1) % FLOORS_PER_WORLD + 1}/${FLOORS_PER_WORLD}`;
-    const goal = boss ? (left ? `${left} até o chefe` : 'chefe liberado!') : (left ? `${left} até a sala final` : 'sala final liberada!');
+    const goal = d.portal ? 'portal aberto!' : `${boss ? '👑 chefe' : '⚑ saída'}${left ? ` · ${left} ${left > 1 ? 'salas' : 'sala'} sem limpar` : ''}`;
     const text = d.phase === 'fight'
         ? `🏙️ ${floor} · ${what} · ${mobs} inimigos · ${cash}`
         : d.phase === 'floorClear'
@@ -1191,7 +1138,8 @@ function drawMinimap() {
     const sx = w / (FLOOR_COLS * CELL_X), sy = h / (FLOOR_ROWS * CELL_Y);
     const mx = x => x0 + (x - FLOOR_MARGIN) * sx;
     const my = y => y0 + (y - FLOOR_MARGIN) * sy;
-    const known = r => r.visited || r.links.some(c => (c.a === r ? c.b : c.a).visited);
+    // A sala final aparece desde o começo do andar: é o objetivo (o caminho até ela, o grupo descobre)
+    const known = r => r.visited || r.type === 'final' || r.links.some(c => (c.a === r ? c.b : c.a).visited);
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = 'rgba(8, 6, 20, 0.75)';
@@ -1217,7 +1165,7 @@ function drawMinimap() {
         const look = fighting ? { fill: 'rgba(255, 59, 107, 0.45)', line: '#ff3b6b', mark: '!', color: '#ffd0da' }
             : r.cleared ? { fill: 'rgba(109, 255, 138, 0.28)', line: '#6dff8a', mark: r.type === 'start' ? '⌂' : '✓', color: '#c8ffd4' }
             : { fill: 'rgba(60, 60, 90, 0.5)', line: '#7a7a9a', mark: '?', color: '#9a9ab8', dashed: true };
-        if (r.type === 'final') Object.assign(look, { mark: d.portal ? '◎' : r.sealed ? '🔒' : isBossFloor(d.floor) ? '👑' : '⚑', color: d.portal ? '#ffd23f' : r.sealed ? '#b06bff' : '#ffb347' });
+        if (r.type === 'final') Object.assign(look, { mark: d.portal ? '◎' : isBossFloor(d.floor) ? '👑' : '⚑', color: d.portal ? '#ffd23f' : '#ffb347', line: r.cleared ? look.line : '#ffb347' });
         if (r.type === 'elite' && !r.cleared && !fighting) Object.assign(look, { fill: 'rgba(255, 140, 40, 0.3)', line: '#ffb347', mark: '⚔', color: '#ffb347', dashed: !r.visited });
         if (r.type === 'start') Object.assign(look, { fill: 'rgba(255, 210, 63, 0.25)', line: '#ffd23f', mark: '$', color: '#ffe9a0' }); // os vendedores
         if (r.type === 'clinic') {

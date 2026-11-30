@@ -35,15 +35,15 @@ O Distrito Zero é um bairro de Neo-Cidade que as corporações abandonaram e as
 **Feito (versão atual):**
 - **15 andares**, 5 em cada mundo (Neon City, Mundo das Teias e Casa do Gato). A ordem dos mundos é sorteada a cada partida, e o mundo só troca depois do chefe.
 - **Chefes nos andares 5, 10 e 15:** o último andar de cada mundo termina na sala do chefe. Nos outros andares, a última sala é uma luta mais dura que abre o portal.
-- **Cada andar:** sala inicial (com os vendedores), 2 salas de luta e a sala final. No 2º e no 4º andar de cada mundo, uma das salas de luta é de elite. Nos andares de chefe também tem uma clínica.
-- **A sala final fica trancada** (porta roxa com "🔒 x/2") até as outras salas de luta do andar serem limpas.
+- **Cada andar** sorteia de 5 a 9 salas: a inicial (com os vendedores), a final e as de luta. No 2º e no 4º andar de cada mundo, uma das salas de luta é de elite. Nos andares de chefe também tem uma clínica.
+- **Exploração livre:** nada fica trancado; o grupo vai aonde quiser. O minimapa mostra desde o começo onde fica a sala final (👑 chefe ou ⚑ saída). Limpar as outras salas é opcional, mas é delas que vêm os créditos.
 - **Chefes:** Matriarca na Neon City, Viúva Neon nas Teias e Gatuno na Casa do Gato.
   - A Matriarca é a mesma do Boss Battle, sem a abertura. No distrito ela tem 2, 2 e 3 torres, fica exposta 12 s e tem menos vida.
 - **Vitória:** derrotar o chefe do andar 15 abre a tela "DISTRITO ZERO LIVRE!".
 - **Dificuldade:** cresce a cada andar, do 1 ao 15.
 - **Mira automática, torretas do Gear e choque do Spark** ignoram a Matriarca com escudo e vão nas torres.
 - **Cortes de dano do distrito** (Gear, Hades, Spark) só valem contra inimigos comuns.
-- **Medido com a IA** (Kenji, sem comprar nada): uma run completa leva cerca de 35 min, de 2 a 2,5 min por andar. Os chefes caem em 20 a 80 s.
+- **Medido com a IA** (Kenji, sem comprar nada): com 4 salas por andar, uma run completa levava cerca de 35 min. Com 5 a 9 salas, limpando tudo, fica mais longa; indo direto para a sala final, bem mais curta. Os chefes caem em 20 a 80 s.
 - **Vendedores** (`vendedores.js`): ficam na sala inicial de todo andar, no lugar da antiga sala da loja.
   - **3 bancas:** o **Doc** (curas), o **Gatilho** (armas e munição) e o **Bruto** (corpo). Cada um mostra 3 itens do seu estoque, sorteados a cada andar.
   - **Doc:** Kit médico (cura 50% na hora), Nanorregeneração (1% da vida a cada 2 s), Desfibrilador (levanta na hora com 50%, uma vez) e Transfusão (cada abate cura 2%).
