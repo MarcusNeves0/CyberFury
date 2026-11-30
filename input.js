@@ -18,7 +18,7 @@ function handleKeyDown(f, action) {
             }
             return;
         case 'punch':
-            // Distrito Zero: perto de um item da loja ou da clínica, o botão compra/usa em vez de bater
+            // Distrito Zero: na frente de um item dos vendedores, o botão compra em vez de bater
             if (match.district && districtInteract(f)) return;
             // Toque solta o soco; segurando carrega o soco forte
             f.isChargingPunch = true;

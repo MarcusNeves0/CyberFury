@@ -53,7 +53,7 @@ const DISTRICT_FLOORS = 15;
 const FLOORS_PER_WORLD = 5;
 const FLOOR_ROOMS_MIN = 5, FLOOR_ROOMS_MAX = 9; // salas do andar (todas, contando início e final), sorteado
 const isBossFloor = n => n % FLOORS_PER_WORLD === 0;
-// Salas do andar: início (vendedores), a final (chefe ou saída), as de luta e, nos andares de chefe, uma clínica
+// Salas do andar: início (vendedores), a final (chefe ou saída) e as de luta
 const floorRoomCount = () => FLOOR_ROOMS_MIN + Math.floor(Math.random() * (FLOOR_ROOMS_MAX - FLOOR_ROOMS_MIN + 1));
 // Elite: no 2º e no 4º andar de cada mundo (no lugar de uma das salas de luta)
 const floorHasElite = n => n % FLOORS_PER_WORLD === 2 || n % FLOORS_PER_WORLD === 4;
@@ -122,8 +122,7 @@ function generateFloor(count, floorN = 1, worldId = 'neon') {
         rooms.push(room);
         links.push([from, room]);
     }
-    // Tipos: a final é a mais distante (em passarelas) da inicial; a clínica fica de preferência fora do
-    // caminho entre as duas (vale a pena explorar); o resto é de combate
+    // Tipos: a final é a mais distante (em passarelas) da inicial; o resto é de combate
     const neighbors = r => links.filter(([p, q]) => p === r || q === r).map(([p, q]) => (p === r ? q : p));
     const dist = new Map([[start, 0]]);
     const parent = new Map();
@@ -140,14 +139,6 @@ function generateFloor(count, floorN = 1, worldId = 'neon') {
     const mainPath = new Set([final]);
     for (let r = final; parent.has(r); r = parent.get(r)) mainPath.add(parent.get(r));
     for (const r of rooms) r.type = r === start ? 'start' : r === final ? 'final' : 'combat';
-    // Clínica: de preferência uma ponta (uma entrada só) fora do caminho principal
-    const degree = r => neighbors(r).length;
-    const spare = rooms.filter(r => r.type === 'combat')
-        .sort((a, b) => (degree(a) === 1 ? 0 : 1) - (degree(b) === 1 ? 0 : 1) || (mainPath.has(a) - mainPath.has(b)) || (Math.random() - 0.5));
-    for (const special of isBossFloor(floorN) ? ['clinic'] : []) {
-        const room = spare.shift();
-        if (room && rooms.filter(r => r.type === 'combat').length > 2) room.type = special;
-    }
     // Elite: no 2º e no 4º andar de cada mundo, de preferência fora do caminho principal
     // (e longe da sala inicial: não é a primeira luta do andar)
     const eliteSpare = rooms.filter(r => r.type === 'combat').sort((a, b) => ((dist.get(a) < 2) - (dist.get(b) < 2)) || (mainPath.has(a) - mainPath.has(b)) || (Math.random() - 0.5));
@@ -155,9 +146,9 @@ function generateFloor(count, floorN = 1, worldId = 'neon') {
         const room = eliteSpare.shift();
         if (room && rooms.filter(r => r.type === 'combat').length > 1) room.type = 'elite';
     }
-    // Passagens extras entre salas vizinhas (55%): o andar ganha voltas e atalhos. A final e a clínica ficam com
-    // uma entrada só (o fim do caminho e o desvio que vale procurar).
-    const deadEnd = r => r.type === 'final' || r.type === 'clinic';
+    // Passagens extras entre salas vizinhas (55%): o andar ganha voltas e atalhos. A final fica com uma entrada só
+    // (o fim do caminho).
+    const deadEnd = r => r.type === 'final';
     for (const a of rooms) {
         for (const [dx, dy] of [[1, 0], [0, 1]]) {
             const b = cells.get(key(a.gx + dx, a.gy + dy));
@@ -170,7 +161,6 @@ function generateFloor(count, floorN = 1, worldId = 'neon') {
     for (const r of rooms) {
         const size = r.type === 'final' ? ROOM_SIZES.large
             : r.type === 'start' ? ROOM_SIZES.large // cabe as 3 bancas dos vendedores
-            : r.type === 'clinic' ? ROOM_SIZES.small
             : r.type === 'elite' ? (Math.random() < 0.5 ? ROOM_SIZES.medium : ROOM_SIZES.large)
             : [ROOM_SIZES.small, ROOM_SIZES.medium, ROOM_SIZES.large][Math.floor(Math.random() * 3)];
         r.w = size.w;
@@ -186,7 +176,7 @@ function generateFloor(count, floorN = 1, worldId = 'neon') {
         r.cy = ccy;
         r.links = [];
         r.visited = false;
-        r.cleared = r.type === 'start' || r.type === 'clinic'; // salas sem luta
+        r.cleared = r.type === 'start'; // sala sem luta
         r.cache = null;
     }
     const corridors = links.map(([a, b]) => {
@@ -320,7 +310,7 @@ function startFloor(n) {
     d.yarns = [];
     d.meowRings = [];
     // Mundo das Teias: teias no chão das salas de luta (quem pisa fica lento)
-    d.webs = d.world === 'web' ? d.rooms.filter(r => r.type !== 'start' && r.type !== 'clinic').flatMap(makeRoomWebs) : [];
+    d.webs = d.world === 'web' ? d.rooms.filter(r => r.type !== 'start').flatMap(makeRoomWebs) : [];
     d.elite = null;
     removeEliteBar();
     d.groups = [];
@@ -1168,10 +1158,6 @@ function drawMinimap() {
         if (r.type === 'final') Object.assign(look, { mark: d.portal ? '◎' : isBossFloor(d.floor) ? '👑' : '⚑', color: d.portal ? '#ffd23f' : '#ffb347', line: r.cleared ? look.line : '#ffb347' });
         if (r.type === 'elite' && !r.cleared && !fighting) Object.assign(look, { fill: 'rgba(255, 140, 40, 0.3)', line: '#ffb347', mark: '⚔', color: '#ffb347', dashed: !r.visited });
         if (r.type === 'start') Object.assign(look, { fill: 'rgba(255, 210, 63, 0.25)', line: '#ffd23f', mark: '$', color: '#ffe9a0' }); // os vendedores
-        if (r.type === 'clinic') {
-            const used = d.stations && d.stations.some(s => s.room === r && s.used);
-            Object.assign(look, { fill: used ? 'rgba(60, 60, 90, 0.5)' : 'rgba(109, 255, 138, 0.2)', line: used ? '#7a7a9a' : '#6dff8a', mark: '✚', color: used ? '#7a7a9a' : '#c8ffd4', dashed: !r.visited });
-        }
         ctx.fillStyle = look.fill;
         ctx.fillRect(rx, ry, rw, rh);
         ctx.lineWidth = 1.5;
@@ -1197,49 +1183,30 @@ function drawMinimap() {
 }
 
 // =====================================================================
-// Créditos, vendedores e clínica
+// Créditos e vendedores
 // =====================================================================
 // Todo inimigo derrotado solta créditos (chips dourados, puxados por quem passa perto) para o caixa do grupo.
-// Os vendedores ficam na sala inicial de cada andar (vendedores.js); a clínica tem uma máquina de cura de uso
-// único. Para comprar ou usar, o jogador para perto e aperta o botão de golpe (o aviso aparece em cima, com a
-// tecla de quem está mais perto).
+// Os vendedores ficam na sala inicial de cada andar (vendedores.js). Para comprar, o jogador para na frente do
+// item e aperta o botão de golpe (o aviso aparece embaixo, com a tecla de quem está mais perto).
 const CHIP_VALUE = { zombie: 1, minirobot: 2 };
 const CHIP_LIFE = 900;          // some depois de 15 s
 const CHIP_MAGNET = 140;
-const STATION_REACH = 50;       // distância para comprar/usar
-const CLINIC_HEAL = 0.5;        // a clínica cura o grupo em 50% (e levanta quem caiu)
+const STATION_REACH = 50;       // distância para comprar
 
-// Bancas dos vendedores e a máquina da clínica (montadas com o andar)
+// Bancas dos vendedores (montadas com o andar, na sala inicial)
 function setupStations() {
     const d = district;
     d.stations = [];
-    for (const r of d.rooms) {
-        if (r.type === 'start') {
-            setupVendors(r);
-        } else if (r.type === 'clinic') {
-            d.stations.push({ kind: 'clinic', room: r, x: r.cx, y: r.cy, used: false });
-        }
-    }
+    setupVendors(d.start);
 }
 
-// Botão de golpe perto de um pedestal ou da clínica: compra/usa e não solta o golpe. Devolve true se usou o botão.
+// Botão de golpe na frente de um item: compra e não solta o golpe. Devolve true se usou o botão.
 function districtInteract(f) {
     const d = district;
     if (!d || !d.stations || d.phase === 'fight' || !alive(f)) return false;
-    const st = d.stations.filter(s => !s.sold && !s.used && Math.hypot(s.x - f.x, s.y - f.y) < STATION_REACH)
+    const st = d.stations.filter(s => !s.sold && Math.hypot(s.x - f.x, s.y - f.y) < STATION_REACH)
         .sort((a, b) => Math.hypot(a.x - f.x, a.y - f.y) - Math.hypot(b.x - f.x, b.y - f.y))[0];
     if (!st) return false;
-    if (st.kind === 'clinic') {
-        st.used = true;
-        const players = fighters.filter(p => !p.isMob);
-        players.forEach((p, i) => {
-            if (p.isDead) revivePlayer(p, f.x + (i % 2 ? 40 : -40), f.y + 30);
-            p.heal(p.maxHealth * CLINIC_HEAL, null);
-        });
-        sfx.play('heal');
-        floatingTexts.push(new FloatingText(st.x, st.y - 70, 'CLÍNICA: +50%', '#6dff8a'));
-        return true;
-    }
     return buyFromVendor(f, st);
 }
 
@@ -1392,7 +1359,7 @@ Fighter.prototype.loseHealth = function (amount, attacker) {
     return fighterLoseHealthBase.call(this, amount, attacker);
 };
 
-// Tecla de golpe de cada jogador (para o aviso dos vendedores e da clínica)
+// Tecla de golpe de cada jogador (para o aviso dos vendedores)
 function interactKey(f) {
     if (f.onPhone) return 'SOCO';
     if (f.gamepadIndex !== null) return '□';
@@ -1448,45 +1415,20 @@ function drawChip(c) {
     ctx.fillRect(x - 2, y - 2, 2, 2);
 }
 
-// --- Desenho das bancas (o lugar de parar na frente de cada item) e da clínica ---
+// --- Desenho: o lugar de parar na frente de cada item (o balcão e o vendedor vão com os obstáculos) ---
 function drawStations() {
     const d = district;
     d.prompts = []; // avisos de compra: desenhados por cima de todos (drawDistrictOverlay)
     if (!d.stations) return;
-    const t = d.steps;
     const players = fighters.filter(f => !f.isMob && alive(f));
     for (const s of d.stations) {
         const near = players.filter(f => Math.hypot(f.x - s.x, f.y - s.y) < STATION_REACH + 30)
             .sort((a, b) => Math.hypot(a.x - s.x, a.y - s.y) - Math.hypot(b.x - s.x, b.y - s.y))[0];
-        if (s.kind === 'vendor') { drawVendorSpot(s, near); continue; } // o balcão e o vendedor vão com os obstáculos
-        ctx.save();
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        // máquina de cura: cápsula de vidro com uma cruz que pulsa
-        const pulse = s.used ? 0 : 0.5 + 0.5 * Math.sin(t * 0.12);
-        ctx.fillStyle = 'rgba(5, 0, 15, 0.5)';
-        ctx.beginPath(); ctx.ellipse(s.x, s.y, 36, 12, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#1c2a2a';
-        ctx.fillRect(s.x - 30, s.y - 14, 60, 14);
-        ctx.fillStyle = s.used ? 'rgba(80, 90, 100, 0.5)' : `rgba(109, 255, 138, ${0.25 + 0.25 * pulse})`;
-        ctx.fillRect(s.x - 22, s.y - 78, 44, 64);
-        ctx.strokeStyle = s.used ? '#4a5560' : '#6dff8a';
-        ctx.lineWidth = 2;
-        ctx.strokeRect(s.x - 22, s.y - 78, 44, 64);
-        ctx.fillStyle = s.used ? '#4a5560' : '#eafff0';
-        ctx.fillRect(s.x - 3, s.y - 58, 6, 22);
-        ctx.fillRect(s.x - 11, s.y - 50, 22, 6);
-        if (near && !s.used) d.prompts.push([s.x, s.y - 112, `${interactKey(near)} ▸ Clínica`, 'cura o grupo em 50% e levanta quem caiu']);
-        if (s.used) {
-            ctx.font = 'bold 11px Orbitron, sans-serif';
-            ctx.fillStyle = '#6a6a8a';
-            ctx.fillText('USADA', s.x, s.y + 16);
-        }
-        ctx.restore();
+        drawVendorSpot(s, near);
     }
 }
 
-// Aviso em cima do pedestal/máquina: a tecla e o que faz
+// Aviso de compra: a tecla e o que o item faz
 function drawPrompt(x, y, title, desc) {
     ctx.save();
     ctx.font = 'bold 13px Orbitron, sans-serif';
