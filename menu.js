@@ -1,8 +1,10 @@
 // Menus
-// Tela inicial (Solo, Multiplayer, Boss Battle), submenus, seleção de lutadores, arena e painel de controles.
+// Tela inicial (Solo, Multiplayer, Distrito Zero), submenus, seleção de lutadores, arena e painel de controles.
+// (O caminho do Boss Battle saiu da tela inicial: era de teste, e os chefes estão no Distrito Zero. O código dele
+// continua aqui e no boss.js, porque o Distrito usa a Matriarca.)
 
 // --- Telas ---
-// Caminho: tela inicial (Solo, Multiplayer ou Boss Battle) -> submenu do caminho -> lutadores -> arena (e chefe) -> luta
+// Caminho: tela inicial (Solo, Multiplayer ou Distrito Zero) -> submenu do caminho -> lutadores -> arena -> luta
 const stageScreen = document.getElementById('stage-screen');
 function showScreen(screen) {
     for (const s of [hubScreen, selectionScreen, stageScreen, petScreen, loadingScreen, gameOverScreen]) {

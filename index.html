@@ -19,7 +19,7 @@
     <div id="game-container">
         <div id="hub-screen" class="overlay">
             <h1>CYBERNETIC FURY</h1>
-            <!-- Tela inicial: só os três caminhos -->
+            <!-- Tela inicial: só os três caminhos (o Boss Battle era de teste e saiu: os chefes estão no Distrito Zero) -->
             <div id="hub-home" class="hub-page">
                 <div class="home-options">
                     <button class="home-option" data-category="solo">
@@ -31,11 +31,6 @@
                         <span class="home-icon">🎮</span>
                         <span class="home-title">MULTIPLAYER</span>
                         <span class="home-desc">De 2 a 6 jogadores no mesmo computador: teclado, controle ou celular</span>
-                    </button>
-                    <button class="home-option home-boss" data-category="boss">
-                        <span class="home-icon">👹</span>
-                        <span class="home-title">BOSS BATTLE</span>
-                        <span class="home-desc">Até 4 jogadores juntos contra um chefe gigante</span>
                     </button>
                     <button class="home-option home-district" data-category="district">
                         <span class="home-icon">🏙️</span>
@@ -394,6 +389,7 @@
     <script src="announcer.js"></script>
     <script src="maps-draw.js"></script>
     <script src="mundos.js"></script> <!-- depois do maps-draw: estende o desenho dos obstáculos -->
+    <script src="vendedores.js"></script> <!-- vendedores do Distrito Zero (depois do mundos.js e do pets.js) -->
     <script src="input.js"></script>
     <script src="phone.js"></script>
     <script src="menu.js"></script>

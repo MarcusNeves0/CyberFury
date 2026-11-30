@@ -429,7 +429,7 @@ body.no-controls-panel #controls-panel {
     background: rgba(0, 255, 255, 0.15);
 }
 
-/* --- Tela inicial: três caminhos (Solo, Multiplayer, Boss Battle) --- */
+/* --- Tela inicial: três caminhos (Solo, Multiplayer, Distrito Zero) --- */
 .hub-page {
     width: 100%;
     display: flex;
@@ -439,7 +439,7 @@ body.no-controls-panel #controls-panel {
 
 .home-options {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 16px;
     width: 94%;
     max-width: 1040px;
@@ -643,9 +643,6 @@ body.no-controls-panel #controls-panel {
     height: 28px !important;
 }
 
-@media (max-width: 900px) {
-    .home-options { grid-template-columns: repeat(2, 1fr); }
-}
 
 @media (max-width: 700px) {
     .home-options { grid-template-columns: 1fr; }

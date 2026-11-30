@@ -34,7 +34,7 @@ O Distrito Zero é um bairro de Neo-Cidade que as corporações abandonaram e as
 
 **Feito (versão atual):**
 - **3 andares**, um em cada mundo (Neon City, Mundo das Teias e Casa do Gato), em ordem sorteada a cada partida.
-- **15 salas de luta para ganhar**, 5 por andar: 3 comuns, 1 elite e a do chefe. Loja e clínica ficam de fora da conta.
+- **15 salas de luta para ganhar**, 5 por andar: 3 comuns, 1 elite e a do chefe. A clínica fica de fora da conta.
 - **A sala do chefe fica trancada** (porta roxa com "🔒 x/4") até as outras 4 salas de luta do andar serem limpas.
 - **Chefes:** Matriarca na Neon City, Viúva Neon nas Teias e Gatuno na Casa do Gato.
   - A Matriarca é a mesma do Boss Battle, sem a abertura. No distrito ela tem 2, 2 e 3 torres, fica exposta 12 s e tem menos vida.
@@ -43,6 +43,13 @@ O Distrito Zero é um bairro de Neo-Cidade que as corporações abandonaram e as
 - **Mira automática, torretas do Gear e choque do Spark** ignoram a Matriarca com escudo e vão nas torres.
 - **Cortes de dano do distrito** (Gear, Hades, Spark) só valem contra inimigos comuns.
 - **Medido com a IA:** uma run completa leva de 9 a 13 min. Os chefes caem em 20 a 80 s.
+- **Vendedores** (`vendedores.js`): ficam na sala inicial de todo andar, no lugar da antiga sala da loja.
+  - **3 bancas:** o **Doc** (curas), o **Gatilho** (armas e munição) e o **Bruto** (corpo). Cada um mostra 3 itens do seu estoque, sorteados a cada andar.
+  - **Doc:** Kit médico (cura 50% na hora), Nanorregeneração (1% da vida a cada 2 s), Desfibrilador (levanta na hora com 50%, uma vez) e Transfusão (cada abate cura 2%).
+  - **Gatilho:** Tiro extra (cada golpe solta tiros teleguiados em outros inimigos), munição incendiária (queima), criogênica (deixa lento) e de choque (25% de chance de pular em 2 inimigos), Mira laser (crítico), Overclock (+15% de dano) e Bateria (ultimate cheia na hora).
+  - **Bruto:** Vida extra (+20%), Pernas hidráulicas (+12% de velocidade), Escudo (60 no começo de cada sala), Dash extra e Couraça (-10% de dano recebido).
+  - **Duração:** os upgrades valem até o fim da run e se acumulam até um máximo. Cada compra repetida do mesmo upgrade custa 60% a mais. Kit médico e Bateria são de uso na hora, com preço fixo.
+  - **Créditos:** o caixa é do grupo e começa com 40¢; o upgrade fica para quem comprou. Medido com a IA, cada andar rende cerca de 150¢.
 
 ---
 
@@ -58,17 +65,16 @@ O Distrito Zero é um bairro de Neo-Cidade que as corporações abandonaram e as
 
 | Sala | O que tem |
 |---|---|
-| Início | sem inimigos, ponto de partida do andar |
+| Início | sem inimigos, ponto de partida do andar; tem as bancas dos **vendedores** |
 | Combate | 2 ou 3 ondas de inimigos; as portas abrem no fim |
 | Elite | um inimigo elite com escolta; ao limpar, **escolha de carta** |
 | Terminal | o "baú": **escolha de carta**, sem luta |
-| Loja | troca de créditos por cartas, vida e reroll das 3 opções |
 | Desafio (opcional) | uma regra especial (sem dash, contra o tempo...) com recompensa melhor |
 | Chefe | o chefe do mundo; ao vencer, **escolha de carta** e o portal para o próximo andar |
 
 **Regras da geração (primeira versão):**
 - O caminho do início ao chefe passa por pelo menos 4 salas de combate.
-- Há 1 terminal e 1 loja por andar, fora do caminho principal (é preciso explorar).
+- Há 1 terminal por andar, fora do caminho principal (é preciso explorar). A loja virou os vendedores da sala inicial.
 - A sala do chefe fica no ponto mais distante do início.
 - Sem becos sem saída longos demais.
 
@@ -143,7 +149,7 @@ Os kits foram feitos para duelo (um alvo de cada vez). Neste modo eles recebem *
 O jogador monta um **kit de até 6 cartas** (cada carta é uma cibernética). As cartas **acompanham a partida inteira**, de um mundo para o outro, e quem cai e é revivido **mantém** o kit.
 
 ### Como se ganha
-Ao vencer um chefe, limpar uma sala de elite ou usar um terminal, aparecem **3 cartas** e o jogador escolhe uma. A loja também vende cartas.
+Ao vencer um chefe, limpar uma sala de elite ou usar um terminal, aparecem **3 cartas** e o jogador escolhe uma. Os vendedores também podem vender cartas.
 
 ### Como sobem de nível
 - **Pegando de novo:** se a carta oferecida já está no kit, escolhê-la **sobe o nível** dela.
@@ -234,7 +240,7 @@ Inimigos comuns são **bem mais leves** que um lutador (IA simples, poucos estad
 
 - **Elites:** versões com aura, mais vida e um efeito extra (escudo, veneno, rapidez).
 - **Ondas:** cada sala de combate tem 2 ou 3 ondas; a próxima começa quando sobram poucos inimigos da anterior.
-- **Drops:** créditos (para a loja) e, raramente, uma cápsula de vida.
+- **Drops:** créditos (para os vendedores) e, raramente, uma cápsula de vida.
 
 ---
 
