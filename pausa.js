@@ -48,10 +48,11 @@ function pauseAction(action) {
 }
 
 // --- Opções (lembradas entre uma partida e outra) ---
-const pauseOptions = { panel: true, shake: true };
+const pauseOptions = { panel: true, shake: true, fullscreen: false };
 try {
     pauseOptions.panel = localStorage.getItem('cyberfury-panel') !== 'off';
     pauseOptions.shake = localStorage.getItem('cyberfury-shake') !== 'off';
+    pauseOptions.fullscreen = localStorage.getItem('cyberfury-fullscreen') === 'on';
 } catch (e) { /* sem localStorage: fica o padrão */ }
 
 function applyOptions() {
@@ -60,7 +61,39 @@ function applyOptions() {
     try {
         localStorage.setItem('cyberfury-panel', pauseOptions.panel ? 'on' : 'off');
         localStorage.setItem('cyberfury-shake', pauseOptions.shake ? 'on' : 'off');
+        localStorage.setItem('cyberfury-fullscreen', pauseOptions.fullscreen ? 'on' : 'off');
     } catch (e) { }
+}
+
+// --- Tela cheia ---
+// Com a opção ligada, o jogo volta para a tela cheia sozinho no primeiro clique ou tecla depois de abrir (o
+// navegador só deixa entrar em tela cheia depois de uma ação de quem joga). Na tela cheia, o ESC continua abrindo
+// este menu: o jogo "prende" a tecla (Chrome e Edge), e para sair da tela cheia é só segurar o ESC ou usar a opção.
+function enterFullscreen() {
+    if (document.fullscreenElement || !document.documentElement.requestFullscreen) return;
+    const request = document.documentElement.requestFullscreen();
+    if (!request || !request.then) return;
+    request.then(() => {
+        if (navigator.keyboard && navigator.keyboard.lock) navigator.keyboard.lock(['Escape']).catch(() => { });
+    }).catch(() => {
+        // O navegador recusou (o botão do controle não conta como ação de quem joga): avisa no próprio botão
+        const label = document.querySelector('#pause-options [data-option="fullscreen"] b');
+        if (label && pauseOpen()) label.innerText = 'USE MOUSE OU TECLADO';
+    });
+}
+
+function exitFullscreen() {
+    if (!document.fullscreenElement) return;
+    if (navigator.keyboard && navigator.keyboard.unlock) navigator.keyboard.unlock();
+    const request = document.exitFullscreen();
+    if (request && request.catch) request.catch(() => { });
+}
+
+// Saiu ou entrou na tela cheia por fora do menu (segurando o ESC, F11...): a opção acompanha
+function onFullscreenChange() {
+    pauseOptions.fullscreen = !!document.fullscreenElement;
+    applyOptions();
+    refreshOptions();
 }
 
 function refreshOptions() {
@@ -78,9 +111,9 @@ function refreshOptions() {
 
 function toggleOption(option) {
     if (option === 'fullscreen') {
-        const request = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
-        if (request && request.catch) request.catch(() => { });
-        return; // o rótulo muda quando o navegador avisa (fullscreenchange)
+        if (document.fullscreenElement) exitFullscreen();
+        else enterFullscreen();
+        return; // a opção e o rótulo mudam quando o navegador avisa (fullscreenchange)
     }
     pauseOptions[option] = !pauseOptions[option];
     applyOptions();
@@ -97,7 +130,11 @@ function setupPauseMenu() {
     }
     // Clicar fora do quadro fecha (como o ESC)
     pauseScreen.addEventListener('click', e => { if (e.target === pauseScreen) closePause(); });
-    document.addEventListener('fullscreenchange', refreshOptions);
+    document.addEventListener('fullscreenchange', onFullscreenChange);
+    // Opção ligada: volta para a tela cheia no primeiro clique ou tecla
+    const resume = () => { if (pauseOptions.fullscreen) enterFullscreen(); };
+    window.addEventListener('pointerdown', resume, { once: true });
+    window.addEventListener('keydown', resume, { once: true });
 
     window.addEventListener('keydown', e => {
         if (e.key !== 'Escape') return;
