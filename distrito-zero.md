@@ -2,7 +2,7 @@
 
 Modo hack and slash cooperativo do Cybernetic Fury. É um modo novo, ao lado de Solo, Multiplayer e Boss Battle: os outros modos continuam como estão.
 
-> **Status:** etapas 1 e 2 no jogo (card "Distrito Zero" na tela inicial, em teste). Run de 15 andares, 5 em cada mundo (Neon City, Mundo das Teias e Casa do Gato, em ordem sorteada), com chefe nos andares 5, 10 e 15 (Matriarca, Viúva Neon e Gatuno). Cada andar sorteia de 5 a 9 salas ligadas por passarelas, exploradas livremente; a sala final aparece no minimapa desde o começo. Ondas de inimigos em grupos, salas de elite com modificadores, cápsulas de vida, créditos, vendedores na sala inicial (`vendedores.js`), pets (`pets.js`), dash e mira priorizando a frente. Decidido: sem cofre, sem sala de desafio e sem clínica. Código em `distrito.js`, `inimigos.js`, `mundos.js`, `chefes-distrito.js` e `matriarca.js`. As cartas ainda são plano.
+> **Status:** etapas 1 e 2 no jogo (card "Distrito Zero" na tela inicial, em teste). Run de 15 andares: 3 mundos sorteados entre 4 (Neon City, Mundo das Teias, Casa do Gato e Montanha), 5 andares em cada, com chefe nos andares 5, 10 e 15 (Matriarca, Viúva Neon, Gatuno ou Colosso da Montanha). Cada andar sorteia de 5 a 9 salas ligadas por passarelas, exploradas livremente; a sala final aparece no minimapa desde o começo. Ondas de inimigos em grupos, salas de elite com modificadores, cápsulas de vida, créditos, vendedores na sala inicial (`vendedores.js`), pets (`pets.js`), dash e mira priorizando a frente. Decidido: sem cofre, sem sala de desafio e sem clínica. Código em `distrito.js`, `inimigos.js`, `mundos.js`, `montanha.js`, `chefes-distrito.js` e `matriarca.js`. As cartas ainda são plano.
 > As anotações originais de cada parte estão na pasta [`distrito-zero/`](distrito-zero/) (power-ups, inimigos, mapas, chefes e pets).
 
 ---
@@ -33,11 +33,19 @@ O Distrito Zero é um bairro de Neo-Cidade que as corporações abandonaram e as
 | Entre partidas | nada fica salvo: cada partida começa do zero (ver *Em aberto*) |
 
 **Feito (versão atual):**
-- **15 andares**, 5 em cada mundo (Neon City, Mundo das Teias e Casa do Gato). A ordem dos mundos é sorteada a cada partida, e o mundo só troca depois do chefe.
+- **15 andares**, 5 em cada mundo. Cada partida sorteia 3 dos 4 mundos (Neon City, Mundo das Teias, Casa do Gato e Montanha) e a ordem deles. O mundo só troca depois do chefe.
 - **Chefes nos andares 5, 10 e 15:** o último andar de cada mundo termina na sala do chefe. Nos outros andares, a última sala é uma luta mais dura que abre o portal.
 - **Cada andar** sorteia de 5 a 9 salas: a inicial (com os vendedores), a final e as de luta. No 2º e no 4º andar de cada mundo, uma das salas de luta é de elite. Não tem clínica: para curar, tem o Doc nos vendedores, as cápsulas que os inimigos soltam e a cura ao limpar cada sala.
 - **Exploração livre:** nada fica trancado; o grupo vai aonde quiser. O minimapa mostra desde o começo onde fica a sala final (👑 chefe ou ⚑ saída). Limpar as outras salas é opcional, mas é delas que vêm os créditos.
-- **Chefes:** Matriarca na Neon City, Viúva Neon nas Teias e Gatuno na Casa do Gato.
+- **Chefes:** Matriarca na Neon City, Viúva Neon nas Teias, Gatuno na Casa do Gato e Colosso da Montanha na Montanha.
+- **Montanha** (`montanha.js`): salas de terra e rocha, com cascalho, neve nos cantos e rachaduras de brasa. As peças são pedregulhos, cristais laranja e pinheiros secos, e o fundo é um abismo com picos ao longe.
+  - **Inimigos:** Golem de pedra (lento e duro; ao cair, racha em dois Seixos), Seixo (pequeno e rápido, dá cabeçada) e Mini-Robôs. A elite das salas é a Abominação.
+  - **Colosso da Montanha:** um pedaço da montanha preso na parede de cima da sala, com dois braços de rocha. Não anda.
+    - **Terremoto:** ergue os braços e bate no chão. O chão racha embaixo de cada jogador e em vários pontos da sala; 2 s depois, o que rachou quebra e dá dano em quem ficou em cima.
+    - **Soco:** um braço cai num círculo marcado, e o chão em volta do impacto também racha.
+    - **Fenda:** uma fileira de rachaduras corre dele até o jogador.
+    - **Fúria** (metade da vida): mais rachaduras no terremoto, e caem Seixos do teto.
+    - **Medido com a IA:** cai em 34 a 39 s (Kenji e Gear).
   - A Matriarca é a mesma do Boss Battle, sem a abertura. No distrito ela tem 2, 2 e 3 torres, fica exposta 12 s e tem menos vida.
 - **Vitória:** derrotar o chefe do andar 15 abre a tela "DISTRITO ZERO LIVRE!".
 - **Dificuldade:** cresce a cada andar, do 1 ao 15.

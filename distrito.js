@@ -991,6 +991,7 @@ function renderRoomFloor(room, M) {
     if (room.style === 'rooftop') renderRooftopFloor(g);
     else if (room.style === 'web') renderWebFloor(g);
     else if (room.style === 'cathouse') renderCatHouseFloor(g);
+    else if (room.style === 'mountain') renderMountainFloor(g); // montanha.js
     else renderPlazaFloor(g);
     arena = savedArena;
     mapState = savedState;
