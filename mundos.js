@@ -6,23 +6,23 @@
 const DISTRICT_WORLDS = {
     neon: {
         name: 'NEON CITY', styles: ['plaza', 'rooftop'], boss: 'matriarca',
-        enemies: null, // Zumbis e Mini-Robôs (a parte de robôs cresce a cada sala)
+        enemies: { robothug: 0.45, minirobot: 0.3, attackdrone: 0.25 }, // só robôs (inimigos-mundos.js)
         corridor: { floor: '#17112c', grate: 'rgba(120, 110, 170, 0.18)', stripe: 'rgba(255, 77, 255, 0.25)', rail: '#3ff6ff', railGlow: 'rgba(0, 255, 255, 0.25)', light: '255, 240, 200' },
     },
     web: {
         name: 'MUNDO DAS TEIAS', styles: ['web'], boss: 'neonwidow',
-        enemies: { spiderling: 0.55, zombie: 0.3, minirobot: 0.15 },
+        enemies: { spiderling: 0.45, fly: 0.3, webspider: 0.25 }, // aranhas e moscas
         corridor: { floor: '#16131c', grate: 'rgba(200, 200, 220, 0.08)', stripe: 'rgba(200, 200, 230, 0.18)', rail: '#b8b0d0', railGlow: 'rgba(200, 190, 230, 0.15)', light: '190, 160, 255' },
     },
     cathouse: {
         name: 'CASA DO GATO', styles: ['cathouse'], boss: 'gatuno',
-        enemies: { alleycat: 0.6, minirobot: 0.25, zombie: 0.15 },
+        enemies: { alleycat: 0.75, catlady: 0.25 }, // gatos e as velhas que arremessam gatos
         corridor: { floor: '#3a2818', grate: 'rgba(20, 10, 4, 0.35)', stripe: 'rgba(255, 200, 120, 0.12)', rail: '#b0844a', railGlow: 'rgba(255, 190, 110, 0.15)', light: '255, 200, 130' },
     },
 };
 const DISTRICT_WORLD_POOL = ['neon', 'web', 'cathouse']; // um andar em cada, em ordem sorteada
-// Elite de cada estilo de sala (os mundos novos usam as elites que já existem, por enquanto)
-Object.assign(ELITE_BY_STYLE, { web: 'abomination', cathouse: 'sentinel' });
+// Elite de cada estilo de sala: do tema do mundo (inimigos-mundos.js). Na Neon City, Esmagador na Praça e Sentinela no Telhado
+Object.assign(ELITE_BY_STYLE, { plaza: 'crusher', web: 'huntress', cathouse: 'tomcat' });
 
 // Peças de cada estilo de sala (a primeira lista vale para os padrões de arrumação do distrito.js)
 const ROOM_PIECES = {
@@ -315,3 +315,45 @@ function drawWebPatch(w) {
     }
     ctx.restore();
 }
+
+// =====================================================================
+// Tela de teste: mapa inicial (depois dos pets)
+// =====================================================================
+// Por enquanto, para testar os mundos que forem sendo criados: escolhe o mundo dos andares 1 a 5 (ou sorteio).
+// Os outros mundos da run continuam sorteados.
+const WORLD_CARDS = {
+    neon: { icon: '🏙️', color: '#ff4dff' },
+    web: { icon: '🕸️', color: '#b8b0d0' },
+    cathouse: { icon: '🐈', color: '#ffb347' },
+    mountain: { icon: '⛰️', color: '#ff8a2a' },
+};
+
+function openWorldSelection() {
+    gameState = 'WORLD';
+    const list = document.getElementById('world-options');
+    list.innerHTML = '';
+    for (const id of [...DISTRICT_WORLD_POOL, 'random']) {
+        const world = DISTRICT_WORLDS[id];
+        const look = WORLD_CARDS[id] || { icon: id === 'random' ? '🎲' : '❔', color: id === 'random' ? '#ffd23f' : '#3ff6ff' };
+        const boss = world && world.boss && ELITE_TYPES[world.boss] ? ELITE_TYPES[world.boss].name : '';
+        const card = document.createElement('button');
+        card.className = 'pet-card';
+        card.dataset.world = id;
+        card.style.setProperty('--pet-color', look.color);
+        card.innerHTML = `<span class="world-icon">${look.icon}</span><span class="pet-name">${world ? world.name : 'SORTEIO'}</span>`
+            + `<span class="pet-desc">${world ? `Chefe: ${boss}` : 'Como numa run normal: o primeiro mundo é sorteado.'}</span>`;
+        card.addEventListener('click', () => chooseStartWorld(id));
+        card.addEventListener('mouseenter', () => sfx.play('menu_move'));
+        list.appendChild(card);
+    }
+    showScreen(worldScreen);
+    if (typeof setPadFocus === 'function') setPadFocus(null);
+}
+
+function chooseStartWorld(id) {
+    sfx.play('menu_confirm');
+    match.startWorld = id === 'random' ? null : id;
+    startGame();
+}
+
+document.getElementById('back-to-pets').addEventListener('click', () => menuBack());

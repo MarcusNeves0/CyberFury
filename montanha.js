@@ -247,11 +247,13 @@ characterArt.rockling = makePixelArt('rockling');
 // =====================================================================
 DISTRICT_WORLDS.mountain = {
     name: 'MONTANHA', styles: ['mountain'], boss: 'colossus',
-    enemies: { rockling: 0.45, stonegolem: 0.3, minirobot: 0.25 },
+    enemies: { rockling: 0.6, stonegolem: 0.4 }, // só pedra
     corridor: { floor: '#2a231d', grate: 'rgba(0, 0, 0, 0.3)', stripe: 'rgba(255, 150, 70, 0.14)', rail: '#8a7a62', railGlow: 'rgba(255, 150, 70, 0.15)', light: '255, 180, 110' },
 };
 DISTRICT_WORLD_POOL.push('mountain'); // 4 mundos: cada run sorteia 3 deles
-ELITE_BY_STYLE.mountain = 'abomination';
+ELITE_BY_STYLE.mountain = 'eldergolem';
+// Golem ancião: a elite da Montanha (pedra escura azulada, muito musgo e cristal ciano; inimigos-mundos.js)
+eliteVariant('eldergolem', 'stonegolem', { S: '#5e5a66', s: '#3e3a46', A: '#6e6a78', a: '#4a4654', L: '#8a86a0', M: '#5a8a4a', m: '#3a6a2a', C: '#3ff6ff', c: '#c8ffff' });
 ROOM_PIECES.mountain = ['boulder', 'boulder', 'crystal', 'pine'];
 
 // --- Peças: pedregulho, cristal e pinheiro seco ---

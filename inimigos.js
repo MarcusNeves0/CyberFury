@@ -711,8 +711,9 @@ class EliteEnemy extends DistrictEnemy {
     startSkill(target, d) {
         const low = this.health < this.maxHealth * 0.4;
         let kind = null;
-        if (this.characterType === 'abomination') {
-            if (low && Math.random() < 0.35) kind = 'vomit';
+        // Brutamontes (Abominação e as elites de tema que batem de perto): pancada no chão perto, investida longe
+        if (this.characterType === 'abomination' || this.type.brute) {
+            if (low && Math.random() < 0.35 && this.characterType === 'abomination') kind = 'vomit';
             else if (d > 200) kind = Math.random() < 0.7 ? 'chargeWarn' : null;
             else if (d < 180) kind = 'slam';
         } else {

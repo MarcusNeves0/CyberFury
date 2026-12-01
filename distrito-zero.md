@@ -38,8 +38,19 @@ O Distrito Zero é um bairro de Neo-Cidade que as corporações abandonaram e as
 - **Cada andar** sorteia de 5 a 9 salas: a inicial (com os vendedores), a final e as de luta. No 2º e no 4º andar de cada mundo, uma das salas de luta é de elite. Não tem clínica: para curar, tem o Doc nos vendedores, as cápsulas que os inimigos soltam e a cura ao limpar cada sala.
 - **Exploração livre:** nada fica trancado; o grupo vai aonde quiser. O minimapa mostra desde o começo onde fica a sala final (👑 chefe ou ⚑ saída). Limpar as outras salas é opcional, mas é delas que vêm os créditos.
 - **Chefes:** Matriarca na Neon City, Viúva Neon nas Teias, Gatuno na Casa do Gato e Colosso da Montanha na Montanha.
+- **Inimigos de tema** (`inimigos-mundos.js`): cada mundo só tem inimigos do próprio tema (zumbis saíram dos andares).
+  - **Neon City:** Mini-Robô (atira), Androide de segurança (vem para cima e dá socos com o punhão) e Drone de ataque (esfera escura de olho vermelho, diferente do drone pet: rodeia o jogador, avisa com o olho e dá um rasante).
+  - **Mundo das Teias:** Filhote de aranha, Aranha tecelã (fica longe e atira teia, que deixa lento) e Mosca (voa em zigue-zague e dá botes).
+  - **Casa do Gato:** Gato capanga e Velha dos gatos (arremessa dois gatos, que caem virando gatos capangas um pouco mais fracos, e depois corre atrás com a bolsa).
+  - **Medido com a IA:** as salas levam de 24 a 43 s em todos os mundos.
+  - **Elites de tema:** a versão gigante de um inimigo do mundo, com outras cores. As novas batem de perto como a Abominação (pancada no chão e investida até a parede).
+    - **Neon City:** Esmagador (androide gigante de aço, nas salas da Praça) e Sentinela (nas do Telhado).
+    - **Mundo das Teias:** Aranha caçadora (preta e vermelha).
+    - **Casa do Gato:** Gatão (gato laranja enorme).
+    - **Montanha:** Golem ancião (pedra azulada, musgo e cristal ciano).
+    - **Medido com a IA:** as salas de elite levam de 32 a 45 s. A Abominação não aparece mais.
 - **Montanha** (`montanha.js`): salas de terra e rocha, com cascalho, neve nos cantos e rachaduras de brasa. As peças são pedregulhos, cristais laranja e pinheiros secos, e o fundo é um abismo com picos ao longe.
-  - **Inimigos:** Golem de pedra (lento e duro; ao cair, racha em dois Seixos), Seixo (pequeno e rápido, dá cabeçada) e Mini-Robôs. A elite das salas é a Abominação.
+  - **Inimigos:** Golem de pedra (lento e duro; ao cair, racha em dois Seixos) e Seixo (pequeno e rápido, dá cabeçada). A elite das salas é o Golem ancião.
   - **Colosso da Montanha:** um pedaço da montanha preso na parede de cima da sala, com dois braços de rocha. Não anda.
     - **Terremoto:** ergue os braços e bate no chão. O chão racha embaixo de cada jogador e em vários pontos da sala; 2 s depois, o que rachou quebra e dá dano em quem ficou em cima.
     - **Soco:** um braço cai num círculo marcado, e o chão em volta do impacto também racha.

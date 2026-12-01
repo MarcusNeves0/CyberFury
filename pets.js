@@ -813,7 +813,7 @@ function setupPetScreen() {
     setInterval(() => {
         if (petScreen.classList.contains('hidden')) return;
         t++;
-        document.querySelectorAll('.pet-card').forEach(card => {
+        document.querySelectorAll('#pet-options .pet-card').forEach(card => { // (os cards do mapa inicial usam o mesmo estilo)
             const g = card.querySelector('canvas').getContext('2d');
             g.clearRect(0, 0, 96, 96);
             const id = card.dataset.pet;
@@ -836,7 +836,7 @@ function choosePet(id) {
     sfx.play('menu_confirm');
     match.pets.push(id);
     if (match.pets.length < match.humans) openPetSelection();
-    else startGame();
+    else openWorldSelection(); // por enquanto: escolha do mapa inicial, para testar os mundos (mundos.js)
 }
 
 setupPetScreen();

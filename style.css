@@ -1363,6 +1363,27 @@ body.no-controls-panel #controls-panel {
     .pet-options { grid-template-columns: repeat(2, 1fr); }
 }
 
+/* --- Tela do mapa inicial (Distrito Zero, teste dos mundos): usa os cards dos pets --- */
+.world-icon {
+    font-size: 56px;
+    line-height: 96px;
+    height: 96px;
+}
+.world-test-tag {
+    font-size: 0.7em;
+    padding: 2px 8px;
+    margin-left: 6px;
+    border: 1px solid #ffd23f;
+    border-radius: 6px;
+    color: #ffd23f;
+    vertical-align: middle;
+}
+.world-hint {
+    font-family: sans-serif;
+    color: #c8c8d8;
+    margin: 4px 0 0;
+}
+
 /* --- Menu do ESC: pausa, opções e som --- */
 #pause-screen {
     z-index: 40;

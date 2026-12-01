@@ -89,10 +89,17 @@ function startDistrict() {
     district = {
         floor: 0, kills: 0, cleared: 0, steps: 0, fade: 0, fadeDir: 0,
         bar: null, barText: '', spawns: [], cam: null, voidPattern: null,
-        worldOrder: [...DISTRICT_WORLD_POOL].sort(() => Math.random() - 0.5), // o mundo de cada andar
+        worldOrder: districtWorldOrder(), // o mundo de cada 5 andares
     };
     district.bar = makeEl('div', 'training-bar district-bar', document.getElementById('game-container'));
     startFloor(1);
+}
+
+// Ordem dos mundos da run: sorteada; o mapa inicial escolhido na tela de teste (mundos.js) vem primeiro
+function districtWorldOrder() {
+    const order = [...DISTRICT_WORLD_POOL].sort(() => Math.random() - 0.5);
+    const first = match.startWorld;
+    return first && DISTRICT_WORLDS[first] ? [first, ...order.filter(w => w !== first)] : order;
 }
 
 function resetDistrict() {
@@ -1189,7 +1196,7 @@ function drawMinimap() {
 // Todo inimigo derrotado solta créditos (chips dourados, puxados por quem passa perto) para o caixa do grupo.
 // Os vendedores ficam na sala inicial de cada andar (vendedores.js). Para comprar, o jogador para na frente do
 // item e aperta o botão de golpe (o aviso aparece embaixo, com a tecla de quem está mais perto).
-const CHIP_VALUE = { zombie: 1, minirobot: 2 };
+const CHIP_VALUE = { zombie: 1, minirobot: 2, webspider: 2, catlady: 2, stonegolem: 2 }; // créditos por inimigo (o resto vale 1)
 const CHIP_LIFE = 900;          // some depois de 15 s
 const CHIP_MAGNET = 140;
 const STATION_REACH = 50;       // distância para comprar

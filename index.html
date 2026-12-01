@@ -305,6 +305,16 @@
             <div id="pet-options" class="pet-options"></div>
         </div>
 
+        <!-- Distrito Zero, por enquanto: depois dos pets, escolhe o mundo do andar 1 (para testar os mapas novos; mundos.js monta os cards) -->
+        <div id="world-screen" class="overlay hidden">
+            <div class="hub-setup-header">
+                <button id="back-to-pets" class="back-button">◀ Pets</button>
+                <h2 class="hub-setup-title">MAPA INICIAL <span class="world-test-tag">TESTE</span></h2>
+            </div>
+            <p class="world-hint">Escolha o mundo dos andares 1 a 5. Os outros mundos da run continuam sorteados.</p>
+            <div id="world-options" class="pet-options"></div>
+        </div>
+
         <div id="loading-screen" class="overlay hidden">
             <div class="loading-controls">
                 <h3>Controles</h3>
@@ -380,6 +390,7 @@
     <script src="tessa.js"></script>
     <script src="inimigos.js"></script>
     <script src="chefes-distrito.js"></script>
+    <script src="inimigos-mundos.js"></script> <!-- inimigos de tema de cada mundo (antes do pets.js) -->
     <script src="distrito.js"></script>
     <script src="pets.js"></script> <!-- pets do Distrito Zero -->
     <script src="boss.js"></script>

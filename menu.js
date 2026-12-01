@@ -7,7 +7,7 @@
 // Caminho: tela inicial (Solo, Multiplayer ou Distrito Zero) -> submenu do caminho -> lutadores -> arena -> luta
 const stageScreen = document.getElementById('stage-screen');
 function showScreen(screen) {
-    for (const s of [hubScreen, selectionScreen, stageScreen, petScreen, loadingScreen, gameOverScreen]) {
+    for (const s of [hubScreen, selectionScreen, stageScreen, petScreen, worldScreen, loadingScreen, gameOverScreen]) {
         s.classList.toggle('hidden', s !== screen);
     }
 }
@@ -135,6 +135,8 @@ function menuBack() {
     if (pauseOpen()) { pauseBack(); return; } // menu do ESC aberto: volta nele (pausa.js)
     if (!loadingScreen.classList.contains('hidden')) return;
     if (!stageScreen.classList.contains('hidden')) { match.picks = []; openSelection(); return; }
+    // Mapa inicial (teste): volta para os pets, desfazendo o pet do último jogador
+    if (!worldScreen.classList.contains('hidden')) { match.pets.pop(); openPetSelection(); return; }
     // Tela de pets: desfaz o pet do jogador anterior; sem nenhum, volta para a escolha do último lutador
     if (!petScreen.classList.contains('hidden')) {
         if (match.pets.length) { match.pets.pop(); openPetSelection(); } else { match.picks.pop(); openSelection(); }

@@ -116,7 +116,7 @@ let padRepeatAt = 0;
 const padMenuPrevious = {};
 
 function menuFocusables() {
-    const screen = [pauseScreen, hubScreen, selectionScreen, stageScreen, petScreen, gameOverScreen].find(s => !s.classList.contains('hidden'));
+    const screen = [pauseScreen, hubScreen, selectionScreen, stageScreen, petScreen, worldScreen, gameOverScreen].find(s => !s.classList.contains('hidden'));
     if (!screen) return [];
     return [...screen.querySelectorAll('.home-option, .hub-option, .input-option, .hub-start, .character-card, .back-button, button')]
         .filter((el, i, all) => all.indexOf(el) === i && el.offsetParent !== null && !el.disabled && !el.classList.contains('taken'));
