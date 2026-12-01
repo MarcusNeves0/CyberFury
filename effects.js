@@ -320,10 +320,13 @@ function updateProjectiles() {
     for (const projectile of projectiles) {
         if (timeFrozen(projectile.shooter)) continue; // tiro inimigo no Cronodrive da Vex: quase parado
         projectile.update();
+        // Distrito: a abóbora que bateu na parede, num obstáculo ou chegou ao fim do voo explode ali mesmo
+        if (projectile.type === 'pumpkin' && projectile.done && match.district) { pumpkinExplode(projectile); continue; }
         if (projectile.done || projectile.isReturning) continue;
         if (blockedByShield(projectile)) {
             if (projectile.type === 'football') projectile.isReturning = true;
             else projectile.done = true;
+            if (projectile.type === 'pumpkin') projectile.exploded = true; // o escudo segura a abóbora inteira
             continue;
         }
         if (projectile.type === 'shark') { sharkBite(projectile); continue; }
@@ -332,6 +335,9 @@ function updateProjectiles() {
         if (!target) continue;
         // Tiro da torreta conta como do Gear (barra do Zarek, maldição etc.)
         const attacker = projectile.shooter.isTurret ? projectile.shooter.owner : projectile.shooter;
+
+        // Abóbora do Jack no Distrito: explode em área ao encostar em alguém (no PvP acerta só o alvo, lá embaixo)
+        if (projectile.type === 'pumpkin' && match.district) { pumpkinExplode(projectile); continue; }
 
         if (projectile.type === 'mamba_shot') {
             const defended = target.takeDamage(projectile.damage, {}, attacker);
@@ -396,6 +402,29 @@ function updateProjectiles() {
         if (craque) { craque.ballCount++; ball.taken = true; }
     }
     groundBalls = groundBalls.filter(b => !b.taken);
+}
+
+// Abóbora do Jack no Distrito: explode em área, acertando e amaldiçoando todos os inimigos dentro do raio
+function pumpkinExplode(pumpkin) {
+    pumpkin.done = true;
+    if (pumpkin.exploded) return;
+    pumpkin.exploded = true;
+    const jack = pumpkin.shooter;
+    for (const enemy of enemiesOf(jack)) {
+        if (!alive(enemy) || enemy.isInsideOpponent) continue;
+        if (Math.hypot(enemy.x - pumpkin.x, enemy.y - pumpkin.y) > JACK_PUMPKIN_RADIUS + enemy.radius) continue;
+        const defended = enemy.takeDamage(JACK_PUMPKIN_DAMAGE, { sound: 'hit_heavy' }, jack);
+        enemy.applyCurse(jack);
+        if (!defended) enemy.push(normalize(enemy.x - pumpkin.x, enemy.y - pumpkin.y), 7);
+    }
+    sfx.play('explosion');
+    shockwaves.push({ x: pumpkin.x, y: pumpkin.y, life: 20, radius: JACK_PUMPKIN_RADIUS });
+    createParticleEffect(null, 'ground_explosion', { x: pumpkin.x, y: pumpkin.y, count: 24 });
+    for (let i = 0; i < 14; i++) {
+        const a = Math.random() * Math.PI * 2, s = 2 + Math.random() * 4;
+        particles.push(new Particle(pumpkin.x, pumpkin.y - 24, i % 3 ? '#ff8a1f' : '#7cff4a', 0, { x: Math.cos(a) * s, y: Math.sin(a) * s * 0.6 - 1.5 }));
+    }
+    if (window.pixelFx) pixelFx.spawn('fire-ring', { x: pumpkin.x, y: pumpkin.y, reach: Math.round(JACK_PUMPKIN_RADIUS / 2), seed: Math.floor(Math.random() * 1000) });
 }
 
 // Tubarão da Sina: atravessa todos no caminho, mordendo e empurrando cada um uma vez

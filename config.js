@@ -135,6 +135,8 @@ const HADES_RANGE = 320;       // alcance da explosão do Hades
 const HADES_RADIUS = 60;       // tamanho do círculo de fogo
 const HADES_WARNING_FRAMES = 36; // 0,6 s de aviso antes de explodir
 const HADES_DAMAGE = 90;
+const JACK_PUMPKIN_RADIUS = 90;  // no Distrito, a abóbora do Jack explode em área: acerta e amaldiçoa todos dentro do raio (no PvP, só o alvo: 30)
+const JACK_PUMPKIN_DAMAGE = 40;
 const AIM_ERROR = 0.08;        // erro aleatório da mira com previsão (radianos), para não ser perfeita
 
 // Zarek
