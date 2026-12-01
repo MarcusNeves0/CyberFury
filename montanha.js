@@ -394,17 +394,13 @@ makeWorldVoid = function (worldId) {
     return c;
 };
 
-// --- Pontes: tábuas de madeira sobre o abismo, presas em lajes de pedra, com cordas, postes e lanternas ---
-// A parte parada fica num canvas guardado na própria passarela; só a chama das lanternas é desenhada a cada passo.
-const BRIDGE_PAD = 44, BRIDGE_POST_H = 22, BRIDGE_POST_GAP = 130, BRIDGE_STONE = 14;
-const mountainDrawCorridorBase = drawCorridor;
-drawCorridor = function (c, r) {
-    if (district.world !== 'mountain') return mountainDrawCorridorBase(c, r);
-    if (!c.bridge) c.bridge = renderRopeBridge(c, r);
-    ctx.drawImage(c.bridge.canvas, r.x - BRIDGE_PAD, r.y - BRIDGE_PAD);
-    const t = district.steps;
-    ctx.save();
-    for (const l of c.bridge.lamps) {
+// --- Ponte: tábuas de madeira sobre o abismo, presas em lajes de pedra, com cordas, postes e lanternas (pontes.js) ---
+const BRIDGE_POST_H = 22, BRIDGE_POST_GAP = 130, BRIDGE_STONE = 14;
+BRIDGE_ART.mountain = { render: renderRopeBridge, live: liveRopeBridge };
+
+// Só a chama das lanternas se mexe
+function liveRopeBridge(b, t) {
+    for (const l of b.lamps) {
         const on = 0.78 + 0.22 * Math.sin(t * 0.23 + l.x * 0.1) * Math.sin(t * 0.11 + l.y * 0.1);
         const glow = ctx.createRadialGradient(l.x, l.y, 1, l.x, l.y, 40);
         glow.addColorStop(0, `rgba(255, 160, 70, ${0.42 * on})`);
@@ -416,25 +412,11 @@ drawCorridor = function (c, r) {
         ctx.fillStyle = '#fff4d0';
         ctx.fillRect(l.x - 1, l.y - 1, 2, 2);
     }
-    ctx.restore();
-};
+}
 
-function renderRopeBridge(c, r) {
-    const cv = document.createElement('canvas');
-    cv.width = Math.ceil(r.w) + BRIDGE_PAD * 2;
-    cv.height = Math.ceil(r.h) + BRIDGE_PAD * 2;
-    const g = cv.getContext('2d');
-    g.translate(BRIDGE_PAD - r.x, BRIDGE_PAD - r.y);
-    const rnd = seeded(Math.round(r.x * 7 + r.y * 13));
-    const H = c.horizontal;
-    const L = H ? r.w : r.h, W = H ? r.h : r.w;
-    // u corre ao longo da ponte, v de um lado ao outro
-    const rect = (u, v, du, dv) => H ? g.fillRect(r.x + u, r.y + v, du, dv) : g.fillRect(r.x + v, r.y + u, dv, du);
-    const pt = (u, v) => H ? { x: r.x + u, y: r.y + v } : { x: r.x + v, y: r.y + u };
-
-    // sombra lá embaixo, no abismo
-    g.fillStyle = 'rgba(0, 0, 0, 0.42)';
-    if (H) g.fillRect(r.x, r.y + 20, r.w, r.h); else g.fillRect(r.x + 14, r.y, r.w, r.h); // só para o lado: não suja o chão das salas
+function renderRopeBridge(b) {
+    const { g, rect, pt, L, W, rnd, H } = b;
+    bridgeShadow(b, 0.42, 20);
     // duas vigas por baixo das tábuas (aparecem entre elas)
     g.fillStyle = '#24170e';
     rect(0, 12, L, 9);
@@ -546,7 +528,7 @@ function renderRopeBridge(c, r) {
             }
         }
     }
-    return { canvas: cv, lamps };
+    b.lamps = lamps;
 }
 
 // =====================================================================

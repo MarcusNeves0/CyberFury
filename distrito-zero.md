@@ -58,6 +58,11 @@ O Distrito Zero é um bairro de Neo-Cidade que as corporações abandonaram e as
     - **Fúria** (metade da vida): mais rachaduras no terremoto, e caem Seixos do teto.
     - **Medido com a IA:** cai em 34 a 39 s (Kenji e Gear).
   - A Matriarca é a mesma do Boss Battle, sem a abertura. No distrito ela tem 2, 2 e 3 torres, fica exposta 12 s e tem menos vida.
+- **Pontes entre as salas** (`pontes.js`): cada mundo tem a sua.
+  - **Neon City:** vidro escuro em placas, bordas de neon, corrimão holográfico e setas de luz correndo.
+  - **Mundo das Teias:** feita de teia, com cordas de seda, orvalho brilhando, casulos pendurados e uma aranhinha andando na beira.
+  - **Casa do Gato:** arranhador de sisal com carpete roxo, marcas de unha, pegadas, um novelo de lã e bolinhas balançando nos postes.
+  - **Montanha:** tábuas de madeira presas em lajes de pedra, com cordas, postes e lanternas.
 - **Vitória:** derrotar o chefe do andar 15 abre a tela "DISTRITO ZERO LIVRE!".
 - **Dificuldade:** cresce a cada andar, do 1 ao 15.
 - **Mira automática, torretas do Gear e choque do Spark** ignoram a Matriarca com escudo e vão nas torres.
