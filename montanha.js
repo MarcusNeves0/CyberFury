@@ -394,6 +394,161 @@ makeWorldVoid = function (worldId) {
     return c;
 };
 
+// --- Pontes: tábuas de madeira sobre o abismo, presas em lajes de pedra, com cordas, postes e lanternas ---
+// A parte parada fica num canvas guardado na própria passarela; só a chama das lanternas é desenhada a cada passo.
+const BRIDGE_PAD = 44, BRIDGE_POST_H = 22, BRIDGE_POST_GAP = 130, BRIDGE_STONE = 14;
+const mountainDrawCorridorBase = drawCorridor;
+drawCorridor = function (c, r) {
+    if (district.world !== 'mountain') return mountainDrawCorridorBase(c, r);
+    if (!c.bridge) c.bridge = renderRopeBridge(c, r);
+    ctx.drawImage(c.bridge.canvas, r.x - BRIDGE_PAD, r.y - BRIDGE_PAD);
+    const t = district.steps;
+    ctx.save();
+    for (const l of c.bridge.lamps) {
+        const on = 0.78 + 0.22 * Math.sin(t * 0.23 + l.x * 0.1) * Math.sin(t * 0.11 + l.y * 0.1);
+        const glow = ctx.createRadialGradient(l.x, l.y, 1, l.x, l.y, 40);
+        glow.addColorStop(0, `rgba(255, 160, 70, ${0.42 * on})`);
+        glow.addColorStop(1, 'rgba(255, 160, 70, 0)');
+        ctx.fillStyle = glow;
+        ctx.fillRect(l.x - 40, l.y - 40, 80, 80);
+        ctx.fillStyle = `rgba(255, 210, 120, ${on})`;
+        ctx.fillRect(l.x - 2, l.y - 3, 4, 5);
+        ctx.fillStyle = '#fff4d0';
+        ctx.fillRect(l.x - 1, l.y - 1, 2, 2);
+    }
+    ctx.restore();
+};
+
+function renderRopeBridge(c, r) {
+    const cv = document.createElement('canvas');
+    cv.width = Math.ceil(r.w) + BRIDGE_PAD * 2;
+    cv.height = Math.ceil(r.h) + BRIDGE_PAD * 2;
+    const g = cv.getContext('2d');
+    g.translate(BRIDGE_PAD - r.x, BRIDGE_PAD - r.y);
+    const rnd = seeded(Math.round(r.x * 7 + r.y * 13));
+    const H = c.horizontal;
+    const L = H ? r.w : r.h, W = H ? r.h : r.w;
+    // u corre ao longo da ponte, v de um lado ao outro
+    const rect = (u, v, du, dv) => H ? g.fillRect(r.x + u, r.y + v, du, dv) : g.fillRect(r.x + v, r.y + u, dv, du);
+    const pt = (u, v) => H ? { x: r.x + u, y: r.y + v } : { x: r.x + v, y: r.y + u };
+
+    // sombra lá embaixo, no abismo
+    g.fillStyle = 'rgba(0, 0, 0, 0.42)';
+    if (H) g.fillRect(r.x, r.y + 20, r.w, r.h); else g.fillRect(r.x + 14, r.y, r.w, r.h); // só para o lado: não suja o chão das salas
+    // duas vigas por baixo das tábuas (aparecem entre elas)
+    g.fillStyle = '#24170e';
+    rect(0, 12, L, 9);
+    rect(0, W - 21, L, 9);
+    g.fillStyle = 'rgba(120, 80, 50, 0.35)';
+    rect(0, 12, L, 2);
+    rect(0, W - 21, L, 2);
+
+    // tábuas, cada uma de um tamanho e um tom, com veios, pregos e algumas rachadas
+    const woods = ['#7a5434', '#6c4a2c', '#835c3a', '#5f4026', '#74502f'];
+    let u = BRIDGE_STONE + 2;
+    while (u < L - BRIDGE_STONE - 6) {
+        const pw = Math.min(11 + rnd() * 5, L - BRIDGE_STONE - 2 - u);
+        const v0 = 4 + rnd() * 6, v1 = W - 4 - rnd() * 6;
+        // a espessura da tábua aparece do lado de baixo
+        g.fillStyle = '#3a2414';
+        if (H) rect(u, v1, pw, 4); else rect(u + pw, v0, 3, v1 - v0);
+        g.fillStyle = woods[Math.floor(rnd() * woods.length)];
+        rect(u, v0, pw, v1 - v0);
+        g.fillStyle = 'rgba(255, 220, 170, 0.12)';
+        rect(u, v0, 2, v1 - v0);
+        g.fillStyle = 'rgba(20, 10, 4, 0.22)';
+        for (let k = 0; k < 2; k++) rect(u + 3 + rnd() * (pw - 6), v0 + 6 + rnd() * 30, 1, (v1 - v0) * (0.3 + rnd() * 0.4));
+        if (rnd() < 0.12) { g.fillStyle = 'rgba(15, 8, 3, 0.55)'; rect(u + pw / 2 - 1, v0 + (v1 - v0) * 0.3, 2, (v1 - v0) * 0.35); }
+        g.fillStyle = '#c8b89a';
+        rect(u + pw / 2 - 1, 15, 2, 2);
+        rect(u + pw / 2 - 1, W - 18, 2, 2);
+        u += pw + 3 + rnd() * 2;
+    }
+
+    // lajes de pedra nas duas pontas, onde a ponte se prende ao penhasco
+    for (const u0 of [0, L - BRIDGE_STONE]) {
+        let v = 0;
+        while (v < W) {
+            const sw = Math.min(16 + rnd() * 14, W - v);
+            g.fillStyle = '#2e2924';
+            rect(u0, v, BRIDGE_STONE, sw);
+            g.fillStyle = ['#6e665e', '#5e564f', '#7a7068'][Math.floor(rnd() * 3)];
+            rect(u0 + 1, v + 1, BRIDGE_STONE - 2, sw - 2);
+            g.fillStyle = 'rgba(255, 255, 255, 0.12)';
+            rect(u0 + 1, v + 1, BRIDGE_STONE - 2, 2);
+            v += sw;
+        }
+    }
+
+    // postes nas pontas e ao longo da ponte, dos dois lados, com duas cordas entre eles
+    const n = Math.max(1, Math.round((L - 16) / BRIDGE_POST_GAP));
+    const posts = [];
+    for (let i = 0; i <= n; i++) posts.push(8 + i * (L - 16) / n);
+    const lamps = [];
+    for (const v of [4, W - 4]) {
+        // cordas: altura em cima do piso, caindo no meio de cada vão
+        const rope = (top, sag, color, width) => {
+            g.strokeStyle = color;
+            g.lineWidth = width;
+            g.beginPath();
+            for (let i = 0; i < n; i++) {
+                const a = posts[i], b = posts[i + 1];
+                for (let s = 0; s <= 1.0001; s += 0.05) {
+                    const p = pt(a + (b - a) * s, v);
+                    const y = p.y - (top - sag * 4 * s * (1 - s));
+                    if (s === 0) g.moveTo(p.x, y); else g.lineTo(p.x, y);
+                }
+            }
+            g.stroke();
+        };
+        // amarras: da corda de cima até o piso
+        g.strokeStyle = 'rgba(150, 115, 75, 0.7)';
+        g.lineWidth = 1;
+        g.beginPath();
+        for (let i = 0; i < n; i++) {
+            const a = posts[i], b = posts[i + 1];
+            for (let s = 0.08; s < 0.95; s += 18 / (b - a)) {
+                const p = pt(a + (b - a) * s, v);
+                g.moveTo(p.x, p.y);
+                g.lineTo(p.x, p.y - (BRIDGE_POST_H - 3 - 12 * 4 * s * (1 - s)));
+            }
+        }
+        g.stroke();
+        rope(BRIDGE_POST_H * 0.45, 5, '#4a3220', 3);
+        rope(BRIDGE_POST_H * 0.45, 5, '#a8865a', 1.5);
+        rope(BRIDGE_POST_H - 3, 12, '#4a3220', 3.5);
+        rope(BRIDGE_POST_H - 3, 12, '#c09a68', 2);
+        for (let i = 0; i <= n; i++) {
+            const p = pt(posts[i], v);
+            g.fillStyle = 'rgba(0, 0, 0, 0.35)';
+            g.beginPath(); g.ellipse(p.x + 2, p.y + 2, 6, 3, 0, 0, Math.PI * 2); g.fill();
+            g.fillStyle = '#3e2818';
+            g.fillRect(p.x - 4, p.y - BRIDGE_POST_H, 8, BRIDGE_POST_H + 2);
+            g.fillStyle = '#5e4028';
+            g.fillRect(p.x - 4, p.y - BRIDGE_POST_H, 3, BRIDGE_POST_H + 2);
+            g.fillStyle = '#7a5838';
+            g.fillRect(p.x - 4, p.y - BRIDGE_POST_H - 2, 8, 3);
+            g.fillStyle = '#c8a878'; // corda enrolada no poste
+            g.fillRect(p.x - 4, p.y - BRIDGE_POST_H + 4, 8, 2);
+            g.fillRect(p.x - 4, p.y - BRIDGE_POST_H * 0.45 - 1, 8, 2);
+            // lanterna pendurada nos postes das pontas
+            if (i === 0 || i === n) {
+                const lx = p.x + (H ? (i === 0 ? 7 : -7) : (v < W / 2 ? -7 : 7)), ly = p.y - BRIDGE_POST_H + 2;
+                g.strokeStyle = '#2a2018';
+                g.lineWidth = 1.5;
+                g.beginPath(); g.moveTo(p.x, p.y - BRIDGE_POST_H + 1); g.lineTo(lx, p.y - BRIDGE_POST_H + 1); g.lineTo(lx, ly - 3); g.stroke();
+                g.fillStyle = '#2a2018';
+                g.fillRect(lx - 4, ly - 3, 8, 10);
+                g.fillStyle = '#5a4a3a';
+                g.fillRect(lx - 5, ly - 4, 10, 2);
+                g.fillRect(lx - 5, ly + 6, 10, 2);
+                lamps.push({ x: lx, y: ly + 2 });
+            }
+        }
+    }
+    return { canvas: cv, lamps };
+}
+
 // =====================================================================
 // Inimigos de pedra
 // =====================================================================
