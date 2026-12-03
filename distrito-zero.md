@@ -2,7 +2,7 @@
 
 Modo hack and slash cooperativo do Cybernetic Fury. É um modo novo, ao lado de Solo, Multiplayer e Boss Battle: os outros modos continuam como estão.
 
-> **Status:** etapas 1 e 2 no jogo (card "Distrito Zero" na tela inicial, em teste). Run de 15 andares: 3 mundos sorteados entre 4 (Neon City, Mundo das Teias, Casa do Gato e Montanha), 5 andares em cada, com chefe nos andares 5, 10 e 15 (Matriarca, Viúva Neon, Gatuno ou Colosso da Montanha). Cada andar sorteia de 5 a 9 salas ligadas por passarelas, exploradas livremente; a sala final aparece no minimapa desde o começo. Ondas de inimigos em grupos, salas de elite com modificadores, cápsulas de vida, créditos, vendedores na sala inicial (`vendedores.js`), pets (`pets.js`), dash e mira priorizando a frente. Decidido: sem cofre, sem sala de desafio e sem clínica. Código em `distrito.js`, `inimigos.js`, `mundos.js`, `montanha.js`, `chefes-distrito.js` e `matriarca.js`. As cartas ainda são plano.
+> **Status:** etapas 1 e 2 no jogo (card "Distrito Zero" na tela inicial, em teste). Run de 15 andares: 3 mundos sorteados entre 5 (Neon City, Mundo das Teias, Casa do Gato, Montanha e Rottenness), 5 andares em cada, com chefe nos andares 5, 10 e 15 (Matriarca, Viúva Neon, Gatuno, Colosso da Montanha ou Rei Podre). Cada andar sorteia de 5 a 9 salas ligadas por passarelas, exploradas livremente; a sala final aparece no minimapa desde o começo. Ondas de inimigos em grupos, salas de elite com modificadores, cápsulas de vida, créditos, vendedores na sala inicial (`vendedores.js`), pets (`pets.js`), dash e mira priorizando a frente. Decidido: sem cofre, sem sala de desafio e sem clínica. Código em `distrito.js`, `inimigos.js`, `mundos.js`, `montanha.js`, `podridao.js`, `chefes-distrito.js` e `matriarca.js`. As cartas ainda são plano.
 > As anotações originais de cada parte estão na pasta [`distrito-zero/`](distrito-zero/) (power-ups, inimigos, mapas, chefes e pets).
 
 ---
@@ -33,12 +33,12 @@ O Distrito Zero é um bairro de Neo-Cidade que as corporações abandonaram e as
 | Entre partidas | nada fica salvo: cada partida começa do zero (ver *Em aberto*) |
 
 **Feito (versão atual):**
-- **15 andares**, 5 em cada mundo. Cada partida sorteia 3 dos 4 mundos (Neon City, Mundo das Teias, Casa do Gato e Montanha) e a ordem deles. O mundo só troca depois do chefe.
+- **15 andares**, 5 em cada mundo. Cada partida sorteia 3 dos 5 mundos (Neon City, Mundo das Teias, Casa do Gato, Montanha e Rottenness) e a ordem deles. O mundo só troca depois do chefe.
 - **Chefes nos andares 5, 10 e 15:** o último andar de cada mundo termina na sala do chefe. Nos outros andares, a última sala é uma luta mais dura que abre o portal.
 - **Cada andar** sorteia de 5 a 9 salas: a inicial (com os vendedores), a final e as de luta. No 2º e no 4º andar de cada mundo, uma das salas de luta é de elite. Não tem clínica: para curar, tem o Doc nos vendedores, as cápsulas que os inimigos soltam e a cura ao limpar cada sala.
 - **Exploração livre:** nada fica trancado; o grupo vai aonde quiser. O minimapa mostra desde o começo onde fica a sala final (👑 chefe ou ⚑ saída). Limpar as outras salas é opcional, mas é delas que vêm os créditos.
-- **Chefes:** Matriarca na Neon City, Viúva Neon nas Teias, Gatuno na Casa do Gato e Colosso da Montanha na Montanha.
-- **Inimigos de tema** (`inimigos-mundos.js`): cada mundo só tem inimigos do próprio tema (zumbis saíram dos andares).
+- **Chefes:** Matriarca na Neon City, Viúva Neon nas Teias, Gatuno na Casa do Gato, Colosso da Montanha na Montanha e Rei Podre na Rottenness.
+- **Inimigos de tema** (`inimigos-mundos.js`): cada mundo só tem inimigos do próprio tema (zumbis, derretidos, só na Rottenness).
   - **Neon City:** Mini-Robô (atira), Androide de segurança (vem para cima e dá socos com o punhão) e Drone de ataque (esfera escura de olho vermelho, diferente do drone pet: rodeia o jogador, avisa com o olho e dá um rasante).
   - **Mundo das Teias:** Filhote de aranha, Aranha tecelã (fica longe e atira teia, que deixa lento) e Mosca (voa em zigue-zague e dá botes).
   - **Casa do Gato:** Gato capanga e Velha dos gatos (arremessa dois gatos, que caem virando gatos capangas um pouco mais fracos, e depois corre atrás com a bolsa).
@@ -48,7 +48,7 @@ O Distrito Zero é um bairro de Neo-Cidade que as corporações abandonaram e as
     - **Mundo das Teias:** Aranha caçadora (preta e vermelha).
     - **Casa do Gato:** Gatão (gato laranja enorme).
     - **Montanha:** Golem ancião (pedra azulada, musgo e cristal ciano).
-    - **Medido com a IA:** as salas de elite levam de 32 a 45 s. A Abominação não aparece mais.
+    - **Medido com a IA:** as salas de elite levam de 32 a 45 s. A Abominação só aparece na Rottenness.
 - **Montanha** (`montanha.js`): salas de terra e rocha, com cascalho, neve nos cantos e rachaduras de brasa. As peças são pedregulhos, cristais laranja e pinheiros secos, e o fundo é um abismo com picos ao longe.
   - **Inimigos:** Golem de pedra (lento e duro; ao cair, racha em dois Seixos) e Seixo (pequeno e rápido, dá cabeçada). A elite das salas é o Golem ancião.
   - **Colosso da Montanha:** um pedaço da montanha preso na parede de cima da sala, com dois braços de rocha. Não anda.
@@ -57,12 +57,26 @@ O Distrito Zero é um bairro de Neo-Cidade que as corporações abandonaram e as
     - **Fenda:** uma fileira de rachaduras corre dele até o jogador.
     - **Fúria** (metade da vida): mais rachaduras no terremoto, e caem Seixos do teto.
     - **Medido com a IA:** cai em 34 a 39 s (Kenji e Gear).
-  - A Matriarca é a mesma do Boss Battle, sem a abertura. No distrito ela tem 2, 2 e 3 torres, fica exposta 12 s e tem menos vida.
+- **Rottenness** (`podridao.js`): terra roxa e podre com veias, mofo e ossos. As peças são troncos ocos, cogumelos que brilham e costelas gigantes, e o fundo é um pântano escuro.
+  - **Piscinas de podridão:** 4 a 6 por sala (nenhuma na sala inicial). Nunca tampam as pontes, o caminho delas até o meio nem o próprio meio.
+    - **Dano:** 3% da vida máxima a cada 0,5 s.
+    - **Mais de 4 s seguidos:** morre, com qualquer escudo ou armadura. Só o Desfibrilador salva.
+    - **Contador:** aparece em cima da cabeça e, fora da piscina, zera em até 1 s. Dash e pulo passam por cima sem contar.
+    - Os inimigos não sentem nada.
+  - **Inimigos:** Zumbi derretido (luta igual ao Zumbi, com a pele escorrendo) e Larva (rápida e fraca, dá botes). A elite das salas é a Abominação, e o vômito dela vira piscina.
+  - **Rei Podre:** um monte de carne podre com a boca na barriga.
+    - **Vômito:** 3 cuspes (5 na fúria) em cima dos jogadores e em volta; cada um vira piscina por 7 s.
+    - **Mergulho:** afunda, persegue por baixo e sai num círculo marcado. Enterrado, não leva dano.
+    - **Larvas:** solta 3 de cada vez, até 5 vivas.
+    - **Fúria:** vem a Maré, em que as piscinas da sala incham 40% depois de um aviso tracejado.
+    - **Medido com a IA** (desviando das piscinas): cai em 42 a 67 s com o Kenji e em 27 a 35 s com o Jack. As salas comuns levam de 24 a 31 s; a de elite levou 43 s, medida antes de o Cuspidor sair.
+- A Matriarca é a mesma do Boss Battle, sem a abertura. No distrito ela tem 2, 2 e 3 torres, fica exposta 12 s e tem menos vida.
 - **Pontes entre as salas** (`pontes.js`): cada mundo tem a sua.
   - **Neon City:** vidro escuro em placas, bordas de neon, corrimão holográfico e setas de luz correndo.
   - **Mundo das Teias:** feita de teia, com cordas de seda, orvalho brilhando, casulos pendurados e uma aranhinha andando na beira.
   - **Casa do Gato:** arranhador de sisal com carpete roxo, marcas de unha, pegadas, um novelo de lã e bolinhas balançando nos postes.
   - **Montanha:** tábuas de madeira presas em lajes de pedra, com cordas, postes e lanternas.
+  - **Rottenness:** espinha e costelas de um bicho enorme sobre couro podre, com cogumelos, presas nas pontas, bolsas verdes acesas e lodo pingando.
 - **Vitória:** derrotar o chefe do andar 15 abre a tela "DISTRITO ZERO LIVRE!".
 - **Dificuldade:** cresce a cada andar, do 1 ao 15.
 - **Mira automática, torretas do Gear e choque do Spark** ignoram a Matriarca com escudo e vão nas torres.

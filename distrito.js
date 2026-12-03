@@ -45,7 +45,7 @@ const FLOOR_COLS = 4, FLOOR_ROWS = 3; // grade onde as salas são sorteadas
 const ROOM_SIZES = { small: { w: 760, h: 440 }, medium: { w: 900, h: 520 }, large: { w: 1060, h: 580 } };
 const ROOM_WALL = 22;                 // mureta em volta da sala (desenhada pelo piso)
 const CELL_X = 1060 + 340, CELL_Y = 580 + 300; // casa da grade: cabe a sala grande + passarela
-// A run: 15 andares, 5 em cada mundo (Neon City, Teias e Casa do Gato, em ordem sorteada). O mundo só troca
+// A run: 15 andares, 5 em cada mundo (3 sorteados entre todos, em ordem sorteada). O mundo só troca
 // depois do chefe: os andares 5, 10 e 15 terminam na sala do chefe; nos outros, a última sala é uma luta mais dura
 // que abre o portal. Derrotar o chefe do andar 15 ganha o distrito. Os vendedores ficam na sala inicial de todo
 // andar (vendedores.js).
@@ -999,6 +999,7 @@ function renderRoomFloor(room, M) {
     else if (room.style === 'web') renderWebFloor(g);
     else if (room.style === 'cathouse') renderCatHouseFloor(g);
     else if (room.style === 'mountain') renderMountainFloor(g); // montanha.js
+    else if (room.style === 'rot') renderRotFloor(g); // podridao.js
     else renderPlazaFloor(g);
     arena = savedArena;
     mapState = savedState;
@@ -1378,7 +1379,7 @@ function interactKey(f) {
 // --- Créditos ---
 function dropChips(mob) {
     const d = district;
-    const value = CHIP_VALUE[mob.characterType] || 1;
+    const value = mob.chipValue || CHIP_VALUE[mob.characterType] || 1;
     for (let i = 0; i < value; i++) {
         const a = Math.random() * Math.PI * 2;
         d.chips.push({ x: mob.x, y: mob.y, vx: Math.cos(a) * 2.5, vy: Math.sin(a) * 1.5, life: CHIP_LIFE, hop: 0 });
