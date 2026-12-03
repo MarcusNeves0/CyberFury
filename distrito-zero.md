@@ -63,13 +63,13 @@ O Distrito Zero é um bairro de Neo-Cidade que as corporações abandonaram e as
     - **Mais de 4 s seguidos:** morre, com qualquer escudo ou armadura. Só o Desfibrilador salva.
     - **Contador:** aparece em cima da cabeça e, fora da piscina, zera em até 1 s. Dash e pulo passam por cima sem contar.
     - Os inimigos não sentem nada.
-  - **Inimigos:** Zumbi derretido (luta igual ao Zumbi, com a pele escorrendo) e Larva (rápida e fraca, dá botes). A elite das salas é a Abominação, e o vômito dela vira piscina.
+  - **Inimigos:** Zumbi derretido (luta igual ao Zumbi, com a pele escorrendo; ao cair, deixa uma piscina pequena embaixo do corpo por 6 s) e Larva (rápida e fraca, dá botes). A elite das salas é a Abominação, e o vômito dela vira piscina.
   - **Rei Podre:** um monte de carne podre com a boca na barriga.
     - **Vômito:** 3 cuspes (5 na fúria) em cima dos jogadores e em volta; cada um vira piscina por 7 s.
     - **Mergulho:** afunda, persegue por baixo e sai num círculo marcado. Enterrado, não leva dano.
     - **Larvas:** solta 3 de cada vez, até 5 vivas.
     - **Fúria:** vem a Maré, em que as piscinas da sala incham 40% depois de um aviso tracejado.
-    - **Medido com a IA** (desviando das piscinas): cai em 42 a 67 s com o Kenji e em 27 a 35 s com o Jack. As salas comuns levam de 24 a 31 s; a de elite levou 43 s, medida antes de o Cuspidor sair.
+    - **Medido com a IA** (desviando das piscinas): cai em 42 a 67 s com o Kenji e em 27 a 35 s com o Jack. As salas comuns levam de 24 a 44 s; a de elite levou 43 s, medida antes de o Cuspidor sair.
 - A Matriarca é a mesma do Boss Battle, sem a abertura. No distrito ela tem 2, 2 e 3 torres, fica exposta 12 s e tem menos vida.
 - **Pontes entre as salas** (`pontes.js`): cada mundo tem a sua.
   - **Neon City:** vidro escuro em placas, bordas de neon, corrimão holográfico e setas de luz correndo.

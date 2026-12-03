@@ -608,7 +608,7 @@ const ROT_DEATH_TIME = 240;      // 4 s
 const ROT_TICK = 30;             // a cada 0,5 s...
 const ROT_TICK_DAMAGE = 0.03;    // ...3% da vida máxima
 const ROT_RECOVER = 4;           // fora dela, o contador desce 4x mais rápido do que sobe
-const ROT_TEMP_MAX = 8;          // piscinas passageiras (cuspe e vômito) ao mesmo tempo
+const ROT_TEMP_MAX = 8;          // piscinas passageiras (vômito e Zumbi derretido) ao mesmo tempo
 const ROT_WALL_GAP = 34;         // distância das passageiras até a parede
 const ROT_TIDE_WARN = 70, ROT_TIDE_GROW = 30, ROT_TIDE_HOLD = 260, ROT_TIDE_SCALE = 1.4;
 
@@ -650,13 +650,13 @@ function makeRotPools(room) {
     return pools;
 }
 
-// Piscina passageira (vômito da Abominação e do Rei Podre)
-function addRotPool(x, y, rx, life) {
+// Piscina passageira (vômito da Abominação e do Rei Podre, e o que sobra do Zumbi derretido)
+function addRotPool(x, y, rx, life, dry = ROT_WALL_GAP) { // dry: faixa seca junto da parede, para ninguém ficar preso no canto
     const d = district;
     if (!d || !d.rotPools) return;
-    const temp = d.rotPools.filter(p => p.life);
-    if (temp.length >= ROT_TEMP_MAX) temp[0].life = Math.min(temp[0].life, 20); // a mais velha seca
-    const ry = rx * 0.5, dry = ROT_WALL_GAP; // sobra uma faixa seca junto da parede: ninguém fica preso no canto
+    const temp = d.rotPools.filter(p => p.life > 20);
+    if (temp.length >= ROT_TEMP_MAX) temp[0].life = 20; // a mais velha seca
+    const ry = rx * 0.5;
     d.rotPools.push({
         x: Math.max(arena.left + rx + dry, Math.min(arena.right - rx - dry, x)), y: Math.max(arena.top + ry + dry, Math.min(arena.bottom - ry - dry, y)),
         rx, ry, seed: Math.floor(Math.random() * 1e6), life, age: 0, room: d.current,
@@ -885,9 +885,21 @@ addToxicPool = function (x, y) {
 Object.assign(ENEMY_TYPES, {
     // Larva: rápida e fraca, dá botes
     rotmaggot: { name: 'Larva', hp: 42, damage: 6, speed: 2.7, radius: 13, height: 60, reach: 18, windup: 14, cooldown: 44, push: 2, lunge: 6 },
-    // Zumbi derretido: luta igual ao Zumbi (inimigos.js), só muda o corpo
+    // Zumbi derretido: luta igual ao Zumbi (inimigos.js); ao cair, termina de derreter e deixa uma piscina passageira
     rotzombie: { ...ENEMY_TYPES.zombie, name: 'Zumbi derretido' },
 });
+const MELT_POOL = 48, MELT_POOL_LIFE = 360; // 6 s
+const MELT_SPREAD = 14;                     // distância máxima do corpo
+const MELT_WALL_GAP = 8;                    // encostado na parede, a piscina ainda nasce embaixo do corpo
+
+const rotOnKillBase = districtOnKill;
+districtOnKill = function (mob, killer) {
+    rotOnKillBase(mob, killer);
+    if (!district || mob.characterType !== 'rotzombie') return;
+    const a = Math.random() * Math.PI * 2, far = Math.random() * MELT_SPREAD;
+    addRotPool(mob.x + Math.cos(a) * far, mob.y + Math.sin(a) * far * 0.5, MELT_POOL, MELT_POOL_LIFE, MELT_WALL_GAP);
+    for (let i = 0; i < 10; i++) particles.push(new Particle(mob.x + (Math.random() - 0.5) * 24, mob.y - 10 - Math.random() * 30, i % 2 ? '#8fb45c' : '#b6ff2a', 0, { x: (Math.random() - 0.5) * 3, y: -Math.random() * 2 }));
+};
 
 // =====================================================================
 // Rei Podre: o chefe
