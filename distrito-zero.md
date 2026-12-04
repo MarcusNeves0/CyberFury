@@ -174,6 +174,11 @@ Os kits foram feitos para duelo (um alvo de cada vez). Neste modo eles recebem *
 - **Limite por golpe:** nenhum golpe tira mais que **50% da vida** de um inimigo comum (elites e chefes não têm limite). Assim uma ultimate em área (Hades, Spark) não limpa a sala sozinha.
 - **Multiplicador de dano por boneco** contra os inimigos do distrito (vale para golpes, ultimates e dano contínuo). Mais dano para quem bate em um alvo só ou cura (Zarek ×3,4, Vex ×3, Celestia, Flora e Fenris ×2,8, Akane e Nyx ×2,6, Jack ×2...). Menos para quem já limpava rápido (Hades ×0,85, Gear ×0,7 por causa das 4 torretas).
 - **Spark (choque em cadeia):** no distrito, a corrente pula do alvo principal para até **2 inimigos perto** (até 170 px de um elo para o outro). Os elos extras ficam lentos e levam 60% do dano do choque. Com isso, o dano dele no distrito ficou em ×0,8. No PvP, continua um alvo só.
+- **Cangeras (Tribunal coletivo):** no distrito a pena do PvP (sem ultimate) não pegava em ninguém, porque inimigo não tem energia. Lá o tribunal congela só 1,5 s.
+  - **Ondas:** cada uma das 3 marteladas solta uma onda em volta dele (230 × 130 px), que machuca e empurra os inimigos.
+  - **Réu:** a elite ou o chefe, se houver; senão, quem mais bateu no grupo. Sai **CULPADO**: atordoado por 1,5 s (chefe: metade) e levando +40% de dano de todos por 8 s.
+  - **Confisco de bens:** por 10 s, os inimigos derrubados soltam o dobro de créditos (inclusive os que as ondas matam).
+  - **Medido com a IA:** sem a ult, ele levava de 63 a 142 s por sala; com ela, de 21 a 41 s, e junta cerca de 40% mais créditos.
 - **Choque do Spark no distrito:** golpes de inimigos não quebram o choque. O dano deles cresce a cada sala e passava sempre do limite de 25, zerando o choque toda hora.
 - **Vida das elites e chefes:** cresce só **3% por sala de dificuldade** (`ELITE_HP_GROWTH`); os comuns crescem 15%. Antes, o chefe do andar 2 passava de 17 mil de vida.
   - Vida base: Viúva Neon **1200** (era 4200), Gatuno **1400** (era 3800).

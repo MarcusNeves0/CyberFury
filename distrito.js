@@ -1117,8 +1117,10 @@ function drawDistrictOverlay() {
         }
     }
     drawVendorsOverlay();
+    drawGuiltyMarks();
     for (const p of d.prompts || []) drawPrompt(...p);
     drawMinimap();
+    if (!courtSession) drawCourtVerdict(); // a sentença do Cangeras ainda na tela depois que a luta volta
     if (d.fade > 0) {
         ctx.save();
         ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -1240,6 +1242,8 @@ function districtTunedDamage(target, amount, attacker) {
     amount *= mult;
     // Molhado (água do Sharker): eletricidade machuca mais
     if (target.wetTimer > 0 && WET_ELECTRIC.includes(attacker.characterType)) amount *= WET_ELECTRIC_BONUS;
+    // Culpado no tribunal do Cangeras: leva mais dano de todo mundo
+    if (target.guiltyUntil > district.steps) amount *= 1 + COURT_GUILTY_BONUS;
     if (!target.isElite) amount = Math.min(amount, target.maxHealth * DISTRICT_TUNING.hitCap);
     return amount;
 }
@@ -1379,10 +1383,11 @@ function interactKey(f) {
 // --- Créditos ---
 function dropChips(mob) {
     const d = district;
-    const value = mob.chipValue || CHIP_VALUE[mob.characterType] || 1;
+    const confiscated = d.confiscateUntil > d.steps || !!(courtSession && courtSession.district); // confisco do Cangeras: em dobro
+    const value = (mob.chipValue || CHIP_VALUE[mob.characterType] || 1) * (confiscated ? 2 : 1);
     for (let i = 0; i < value; i++) {
         const a = Math.random() * Math.PI * 2;
-        d.chips.push({ x: mob.x, y: mob.y, vx: Math.cos(a) * 2.5, vy: Math.sin(a) * 1.5, life: CHIP_LIFE, hop: 0 });
+        d.chips.push({ x: mob.x, y: mob.y, vx: Math.cos(a) * 2.5, vy: Math.sin(a) * 1.5, life: CHIP_LIFE, hop: 0, confiscated });
     }
 }
 
@@ -1422,6 +1427,10 @@ function drawChip(c) {
     ctx.fillRect(x - 3, y - 3, 6, 5);
     ctx.fillStyle = '#fff6c8';
     ctx.fillRect(x - 2, y - 2, 2, 2);
+    if (c.confiscated && c.hop % 24 < 12) { // confiscado pelo Cangeras: brilho piscando
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(x + 3, y - 8, 1, 5); ctx.fillRect(x + 1, y - 6, 5, 1);
+    }
 }
 
 // --- Desenho: o lugar de parar na frente de cada item (o balcão e o vendedor vão com os obstáculos) ---
@@ -1674,3 +1683,219 @@ function spawnBoss(s) {
     sfx.play('boss_roar');
     buildEliteBar(boss);
 }
+
+// =====================================================================
+// Tribunal do Cangeras no distrito (no PvP continua o de specials.js)
+// =====================================================================
+// A pena do PvP (sem ultimate e sem energia) não pega em ninguém aqui: inimigo não tem energia. No distrito o
+// julgamento é coletivo e mais curto. Cada martelada solta uma onda em volta do Cangeras, que machuca e empurra
+// os inimigos perto. O réu (a elite ou o chefe, se houver; senão quem mais bateu no grupo) sai CULPADO: atordoado e
+// levando mais dano por um tempo. E vem o confisco de bens: quem cair logo depois solta o dobro de créditos.
+const COURT_D_FREEZE = 90;                  // 1,5 s com a luta congelada (no PvP são 3 s)
+const COURT_D_GAVELS = [22, 44, 66];        // quando cada martelada bate
+const COURT_WAVE = { rx: 230, ry: 130, damage: 24, push: 7, life: 22 };
+const COURT_GUILTY = 480, COURT_GUILTY_BONUS = 0.4; // 8 s levando +40% de dano
+const COURT_STUN = 90;                      // 1,5 s atordoado (chefe: metade)
+const COURT_CONFISCATE = 600;               // 10 s de créditos em dobro, contando da volta da luta
+const COURT_VERDICT_SHOW = 150;             // a sentença fica na tela mais um pouco depois que a luta volta
+
+const courtOpenBase = Fighter.prototype.openCourt;
+Fighter.prototype.openCourt = function () {
+    if (!match.district || !district) return courtOpenBase.call(this);
+    this.isAttacking = false;
+    if (courtSession || this.energy < CANGERAS_COURT_COST || this.specialCooldown > 0) return;
+    const foes = fighters.filter(f => f.isMob && alive(f) && !(f.spawnTimer > 0) && !f.isPylon);
+    const near = (a, b) => distance(this, a) - distance(this, b);
+    const accused = foes.filter(f => f.isElite).sort(near)[0] || foes.sort((a, b) => b.stats.dealt - a.stats.dealt || near(a, b))[0];
+    if (!accused) return; // sala vazia: nem abre (e não gasta)
+    this.energy -= CANGERAS_COURT_COST;
+    this.specialCooldown = CANGERAS_COURT_COOLDOWN;
+    this.courtPose = 'special';
+    courtSession = { judge: this, accused, dealt: Math.round(accused.stats.dealt), t: 0, district: true, waves: [] };
+    district.confiscateUntil = district.steps + COURT_CONFISCATE; // os passos do distrito param durante o tribunal
+    district.verdict = null;
+    screenShake = 0;
+    sfx.play('court_open');
+};
+
+const courtUpdateBase = updateCourt;
+updateCourt = function () {
+    const c = courtSession;
+    if (!c.district) return courtUpdateBase();
+    const { judge, accused } = c;
+    c.t++;
+    screenShake = screenShake > 0.3 ? screenShake * 0.8 : 0;
+    for (const w of c.waves) w.t++;
+    if (COURT_D_GAVELS.includes(c.t)) {
+        c.knocks = (c.knocks || 0) + 1;
+        c.knock = 10;
+        judge.courtPose = 'attack';
+        screenShake = 7;
+        sfx.play('gavel');
+        courtWave(c);
+    }
+    if (c.knock > 0 && --c.knock === 0) judge.courtPose = 'special';
+    if (c.t < COURT_D_FREEZE) return;
+    // Fim do julgamento: a luta volta com o réu culpado e o confisco valendo
+    judge.courtPose = null;
+    judge.poseSpecial();
+    if (alive(accused)) {
+        accused.guiltyUntil = district.steps + COURT_GUILTY;
+        accused.isParalyzed = true;
+        accused.paralysisTimer = Math.max(accused.paralysisTimer || 0, accused.isDistrictBoss ? COURT_STUN / 2 : COURT_STUN);
+        floatingTexts.push(new FloatingText(accused.x, accused.y - accused.height - 18, 'CULPADO!', '#ff3b3b'));
+    }
+    floatingTexts.push(new FloatingText(judge.x, judge.y - judge.height - 18, 'CONFISCO DE BENS!', '#ffcc4a'));
+    district.verdict = { name: courtName(accused), dealt: c.dealt, until: district.steps + COURT_VERDICT_SHOW };
+    courtSession = null;
+};
+
+function courtName(f) {
+    return ((f.type && f.type.name) || (CHARACTERS.find(ch => ch.id === f.characterType) || { name: '?' }).name).toUpperCase();
+}
+
+// Uma martelada: onda em volta do Cangeras (a luta está congelada; o empurrão sai quando ela volta)
+function courtWave(c) {
+    const j = c.judge;
+    c.waves.push({ x: j.x, y: j.y, t: 0 });
+    for (const m of fighters) {
+        if (!m.isMob || !alive(m) || m.spawnTimer > 0 || m.isPylon) continue;
+        if (((m.x - j.x) / COURT_WAVE.rx) ** 2 + ((m.y - j.y) / COURT_WAVE.ry) ** 2 > 1) continue;
+        m.takeDamage(COURT_WAVE.damage, {}, j);
+        if (alive(m)) m.push(directionTo(j, m), COURT_WAVE.push);
+    }
+}
+
+// --- Desenho ---
+function drawDistrictCourt(c) {
+    const d = district, fade = Math.min(1, c.t / 12);
+    // No mundo: escurece o que aparece, holofotes, o alcance da onda e os anéis de cada martelada
+    const s = viewScale * d.cam.z;
+    ctx.save();
+    ctx.setTransform(s, 0, 0, s, canvasWidth / 2 - d.cam.x * s, canvasHeight / 2 - d.cam.y * s);
+    const v = districtVisible();
+    ctx.fillStyle = `rgba(22, 12, 4, ${0.62 * fade})`;
+    ctx.fillRect(v.left - 50, v.top - 50, v.right - v.left + 100, v.bottom - v.top + 100);
+    const j = c.judge;
+    ctx.strokeStyle = `rgba(255, 204, 74, ${0.45 * fade})`;
+    ctx.lineWidth = 2;
+    ctx.setLineDash([10, 8]);
+    ctx.beginPath(); ctx.ellipse(j.x, j.y, COURT_WAVE.rx, COURT_WAVE.ry, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([]);
+    for (const w of c.waves) {
+        const k = w.t / COURT_WAVE.life;
+        if (k >= 1) continue;
+        const r = 0.25 + 0.75 * k;
+        ctx.fillStyle = `rgba(255, 204, 74, ${0.18 * (1 - k)})`;
+        ctx.strokeStyle = `rgba(255, 230, 140, ${1 - k})`;
+        ctx.lineWidth = 6 * (1 - k) + 2;
+        ctx.beginPath(); ctx.ellipse(w.x, w.y, COURT_WAVE.rx * r, COURT_WAVE.ry * r, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    }
+    for (const [f, rgb] of [[j, '255, 210, 120'], [c.accused, '255, 80, 80']]) {
+        if (!alive(f)) continue;
+        const light = ctx.createRadialGradient(f.x, f.y - 20, 6, f.x, f.y - 20, 90);
+        light.addColorStop(0, `rgba(${rgb}, ${0.35 * fade})`);
+        light.addColorStop(1, `rgba(${rgb}, 0)`);
+        ctx.fillStyle = light;
+        ctx.beginPath(); ctx.arc(f.x, f.y - 20, 90, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = `rgba(${rgb}, ${0.25 * fade})`;
+        ctx.beginPath(); ctx.ellipse(f.x, f.y, 38, 12, 0, 0, Math.PI * 2); ctx.fill();
+    }
+    for (const f of [j, c.accused]) if (alive(f)) f.draw();
+    // Na tela, embaixo (em cima fica a vida dos jogadores): "TOC!", título e o martelo; o papel da sentença cobre depois
+    ctx.setTransform(viewScale, 0, 0, viewScale, 0, 0);
+    const cx = WORLD_W / 2, ty = WORLD_H - 92;
+    ctx.globalAlpha = fade;
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 24px Orbitron, sans-serif';
+    ctx.fillStyle = '#ffffff';
+    for (let i = 0; i < (c.knocks || 0); i++) ctx.fillText('TOC!', cx - 150 + i * 150, ty - 74 + (i === 1 ? -8 : 0));
+    if (c.knocks >= 3) { ctx.restore(); return; } // agora quem fala é o papel da sentença
+    ctx.font = 'bold 34px Orbitron, sans-serif';
+    ctx.fillStyle = '#ffcc4a';
+    ctx.shadowColor = '#ff9a2a';
+    ctx.shadowBlur = 18;
+    ctx.fillText('TRIBUNAL ABERTO', cx, ty);
+    ctx.shadowBlur = 0;
+    ctx.font = 'bold 15px Orbitron, sans-serif';
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(`RÉU: ${courtName(c.accused)}`, cx, ty + 28);
+    // Martelo pequeno do lado do título
+    const gx = cx + 250, gy = ty - 12, angle = c.knock > 6 ? 0 : c.knock > 0 ? 0.3 : 0.6;
+    ctx.fillStyle = '#4e2e14'; ctx.beginPath(); ctx.ellipse(gx - 40, gy + 14, 26, 8, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#8a5428'; ctx.beginPath(); ctx.ellipse(gx - 40, gy + 9, 26, 8, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.save();
+    ctx.translate(gx + 30, gy - 4);
+    ctx.rotate(angle);
+    ctx.fillStyle = '#8a5428'; ctx.fillRect(-55, -3, 56, 6);
+    ctx.fillStyle = '#6a3c1a'; ctx.fillRect(-82, -14, 30, 28);
+    ctx.fillStyle = '#ffcc4a'; ctx.fillRect(-69, -14, 4, 28);
+    ctx.restore();
+    ctx.restore();
+}
+
+// A sentença: papel embaixo da tela, que aparece na última martelada e some depois que a luta volta
+function drawCourtVerdict() {
+    const d = district;
+    const c = courtSession && courtSession.district && courtSession.knocks >= 3 ? courtSession : null;
+    const v = c ? { name: courtName(c.accused), dealt: c.dealt, k: Math.min(1, (c.t - COURT_D_GAVELS[2]) / 10) } : d.verdict;
+    if (!v) return;
+    if (!c && d.steps > v.until) { d.verdict = null; return; }
+    const k = c ? v.k : 1, alpha = c ? k : Math.min(1, (v.until - d.steps) / 25);
+    const cx = WORLD_W / 2, py = WORLD_H - 150;
+    ctx.save();
+    ctx.setTransform(viewScale, 0, 0, viewScale, 0, 0);
+    ctx.globalAlpha = alpha;
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#f1e3c0';
+    ctx.fillRect(cx - 290, py, 580, 120);
+    ctx.strokeStyle = '#8a5a2a';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(cx - 290, py, 580, 120);
+    ctx.fillStyle = '#2a1a0a';
+    ctx.font = 'bold 22px Orbitron, sans-serif';
+    ctx.fillText(`RÉU: ${v.name}`, cx, py + 34);
+    ctx.font = 'bold 15px Orbitron, sans-serif';
+    ctx.fillText(v.dealt > 0 ? `CRIME: AGRESSÃO (${v.dealt} de dano causado)` : 'CRIME: PERTURBAÇÃO DA ORDEM', cx, py + 64);
+    ctx.fillStyle = '#8a1010';
+    ctx.fillText(`PENA: +${Math.round(COURT_GUILTY_BONUS * 100)}% DE DANO POR ${COURT_GUILTY / 60} s · CRÉDITOS EM DOBRO`, cx, py + 96);
+    const stamp = 1 + Math.max(0, 1 - k) * 1.5;
+    ctx.translate(cx + 230, py - 4);
+    ctx.rotate(-0.25);
+    ctx.scale(stamp, stamp);
+    ctx.strokeStyle = '#d01818';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(-86, -21, 172, 42);
+    ctx.fillStyle = '#d01818';
+    ctx.font = 'bold 26px Orbitron, sans-serif';
+    ctx.fillText('CULPADO', 0, 10);
+    ctx.restore();
+}
+
+// Culpado: carimbo vermelho em cima da cabeça com os segundos que faltam
+function drawGuiltyMarks() {
+    const d = district;
+    for (const f of fighters) {
+        if (!f.isMob || !alive(f) || !(f.guiltyUntil > d.steps)) continue;
+        const x = f.x, y = f.y - f.z - f.height - 30;
+        ctx.save();
+        ctx.fillStyle = 'rgba(120, 10, 10, 0.9)';
+        ctx.fillRect(x - 34, y - 9, 68, 18);
+        ctx.strokeStyle = '#ffcc4a';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(x - 34, y - 9, 68, 18);
+        ctx.font = 'bold 10px Orbitron, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(`⚖ CULPADO ${Math.ceil((f.guiltyUntil - d.steps) / 60)}s`, x, y + 1);
+        ctx.restore();
+    }
+}
+
+const courtDrawBase = drawCourt;
+drawCourt = function (c) {
+    if (!c.district) return courtDrawBase(c);
+    drawDistrictCourt(c);
+    drawCourtVerdict();
+};

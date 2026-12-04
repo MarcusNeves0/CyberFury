@@ -310,7 +310,15 @@ class AI {
         }
 
         // Cangeras: abre o tribunal quando quem mais bateu na luta já juntou energia (assim a pena confisca mais)
-        if (me.characterType === 'cangeras' && me.energy >= CANGERAS_COURT_COST && me.specialCooldown <= 0) {
+        // No distrito o tribunal é coletivo (distrito.js): abre com vários inimigos no alcance da onda ou com a elite perto
+        if (me.characterType === 'cangeras' && match.district && me.energy >= CANGERAS_COURT_COST && me.specialCooldown <= 0) {
+            const foes = enemiesOf(me).filter(e => alive(e) && !(e.spawnTimer > 0) && !e.isPylon);
+            const inWave = foes.filter(e => ((e.x - me.x) / COURT_WAVE.rx) ** 2 + ((e.y - me.y) / COURT_WAVE.ry) ** 2 <= 1).length;
+            if (inWave >= 3 || foes.some(e => e.isElite && distance(me, e) < 300)) {
+                me.attack('special');
+                return;
+            }
+        } else if (me.characterType === 'cangeras' && me.energy >= CANGERAS_COURT_COST && me.specialCooldown <= 0) {
             const accused = enemiesOf(me).filter(e => !e.isInsideOpponent).sort((a, b) => b.stats.dealt - a.stats.dealt)[0];
             if (accused && accused.sentenceTimer <= 0 && (ultReady(accused) || accused.energy >= accused.maxEnergy * 0.4)) {
                 me.attack('special');
