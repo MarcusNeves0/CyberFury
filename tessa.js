@@ -46,6 +46,7 @@ let tessaSeams = []; // costuras explodindo (só desenho): { points, life, max }
 // Cada metade gira no parafuso e cada braço gira no ombro acompanhando a mão no cabo: para abrir, os braços
 // se afastam; para cortar, as mãos se juntam. Giro negativo na metade A abre (a lâmina de cima sobe).
 // Medidas do desenho (as mesmas do gerador do sprite): parado, a tesoura fica 24° aberta; A +12 / B -12 fecha.
+// Letras de cada peça: metade A 'MmWPD', metade B 'XxYQd', braço da frente 'EeFfUu', de trás 'GgJjZz', parafuso 'Cc'.
 const TESSA_RIG = {
     pivot: [46.5, 33.5],
     shoulderBack: [23.5, 25.5],
@@ -60,12 +61,14 @@ const TESSA_RIG = {
     const rig = autoRig('tessa'); // pernas e passada do esqueleto automático
     delete rig.rigs.main.parts.frontArm;
     Object.assign(rig.rigs.main.parts, {
-        halfB: { rects: [[28, 14, 64, 50, 'XxYQ']], pivot: R.pivot, z: 0.5 },
-        backArm: { rects: [[16, 18, 44, 42, 'GJZ']], pivot: R.shoulderBack, z: 0.6 },
-        halfA: { rects: [[28, 14, 64, 50, 'MmWP']], pivot: R.pivot, z: 0.7 },
-        frontArm: { rects: [[30, 18, 50, 48, 'EFUu']], pivot: R.shoulderFront, z: 0.8 },
+        halfB: { rects: [[28, 14, 64, 50, 'XxYQd']], pivot: R.pivot, z: 0.5 },
+        backArm: { rects: [[16, 18, 44, 42, 'GgJjZz']], pivot: R.shoulderBack, z: 0.6 },
+        halfA: { rects: [[28, 14, 64, 50, 'MmWPD']], pivot: R.pivot, z: 0.7 },
+        frontArm: { rects: [[30, 18, 50, 48, 'EeFfUu']], pivot: R.shoulderFront, z: 0.8 },
         screw: { rects: [[42, 29, 50, 37, 'Cc']], pivot: R.pivot, z: 0.9 },
     });
+    // Quando os braços e a tesoura se mexem, o pedaço de corpo que eles cobriam vem do quadro 'bare' (só o corpo)
+    rig.rigs.main.patch = [{ from: 'bare', rects: [[0, 0, 64, 64]] }];
     // Quanto o braço gira no ombro para a mão continuar no cabo depois de a metade girar
     const deg = r => r * 180 / Math.PI;
     const follow = (shoulder, handAngle, spin) => {

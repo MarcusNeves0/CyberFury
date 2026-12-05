@@ -267,13 +267,13 @@ pixelCharacters.craque.rig = {
     rigs: {
         main: {
             parts: {
-                backArm: { rects: [[12, 20, 20, 26], [11, 26, 17, 38]], pivot: [16, 23], z: -3 },
-                backThigh: { rects: [[20, 41, 28, 48]], pivot: [24, 41], z: -2 },
-                backShin: { rects: [[19, 47, 30, 64]], pivot: [24, 47], parent: 'backThigh', z: -2.1 },
-                frontThigh: { rects: [[34, 41, 42, 48]], pivot: [38, 41], z: -1 },
-                frontShin: { rects: [[33, 47, 44, 64]], pivot: [38, 47], parent: 'frontThigh', z: -1.1 },
-                ball: { rects: [[45, 53, 58, 64]], pivot: [51, 58], z: 0.5 },
-                frontArm: { rects: [[43, 20, 51, 38]], pivot: [46, 23], z: 1 },
+                backArm: { rects: [[10, 20, 19, 26], [9, 26, 17, 39]], pivot: [16, 23], z: -3 },
+                backThigh: { rects: [[20, 41, 29, 48]], pivot: [24, 41], z: -2 },
+                backShin: { rects: [[17, 47, 31, 64]], pivot: [24, 47], parent: 'backThigh', z: -2.1 },
+                frontThigh: { rects: [[34, 41, 43, 48]], pivot: [38, 41], z: -1 },
+                frontShin: { rects: [[32, 47, 46, 64]], pivot: [38, 47], parent: 'frontThigh', z: -1.1 },
+                ball: { rects: [[45, 52, 58, 64, 'WwG']], pivot: [51, 58], z: 0.5 },
+                frontArm: { rects: [[43, 20, 52, 39]], pivot: [44, 23], z: 1 },
             },
         },
     },
@@ -331,8 +331,8 @@ pixelCharacters.craque.rig = {
 // Mamba: o rifle sobe até o ombro, dá coice a cada tiro e desce devagar; as pernas andam sob o casaco
 // =====================================================================
 const MAMBA_LEGS = {
-    backLeg: { rects: [[19, 48, 30, 64]], pivot: [24, 44], z: -1 },
-    frontLeg: { rects: [[33, 48, 44, 64]], pivot: [38, 44], z: -1.1 },
+    backLeg: { rects: [[17, 47, 31, 64]], pivot: [25, 44], z: -1 },
+    frontLeg: { rects: [[32, 47, 47, 64]], pivot: [38, 44], z: -1.1 },
 };
 pixelCharacters.mamba.rig = {
     rigs: {
@@ -341,18 +341,18 @@ pixelCharacters.mamba.rig = {
             base: 'idle',
             parts: {
                 ...MAMBA_LEGS,
-                gun: { rects: [[26, 25, 64, 40, 'GgLV']], pivot: [30, 31], z: 1 },
+                gun: { rects: [[26, 25, 64, 41, 'GgLVB']], pivot: [30, 32], z: 1 },
             },
-            patch: [{ from: 'attack', rects: [[26, 25, 44, 41]], colors: 'CcHhb' }],
+            patch: [{ from: 'attack', rects: [[26, 25, 46, 42]], colors: 'CcuHhbDdn' }],
         },
         // Rifle no ombro, mirando
         high: {
             base: 'attack',
             parts: {
                 ...MAMBA_LEGS,
-                gun: { from: 'attack', rects: [[26, 19, 64, 34, 'GgLVB']], pivot: [30, 26], z: 1 },
+                gun: { from: 'attack', rects: [[26, 17, 64, 33, 'GgLVB']], pivot: [30, 25], z: 1 },
             },
-            patch: [{ from: 'idle', rects: [[26, 19, 44, 34]], colors: 'CcHhbK' }],
+            patch: [{ from: 'idle', rects: [[26, 17, 46, 34]], colors: 'CcuHhbDdnK' }],
         },
     },
     walkLegs: ['backLeg', 'frontLeg'],
@@ -407,7 +407,8 @@ pixelCharacters.mamba.rig = {
 // Esqueleto automático para os outros lutadores
 // =====================================================================
 // Usa o que cada sprite já informa: a linha onde começam as pernas (LEG_START) e a área do braço da frente
-// (SPECIAL_POSE). Cada perna vira coxa + canela (joelho no meio); o braço gira no ombro.
+// (def.arm nos sprites redesenhados; nos antigos, a área do SPECIAL_POSE). Cada perna vira coxa + canela
+// (joelho no meio); o braço gira no ombro.
 // Golpe corpo a corpo: puxa o braço para trás (preparação), entra o desenho de golpe com um tranco para a
 // frente e o braço volta passando um pouco do ponto. Atiradores: coice e o braço baixando devagar.
 const RIG_SHOOTERS = ['gear', 'roxy'];
@@ -447,7 +448,10 @@ function autoRig(type) {
         main: { base: 'idle', parts: { ...legs('idle') } },
         hit: { base: 'attack', parts: legs('attack') },
     };
-    if (arm) {
+    if (def.arm) {
+        // Sprite que já diz onde fica o braço da frente (recortes e ombro)
+        rigs.main.parts.frontArm = { rects: def.arm.rects, pivot: def.arm.pivot, z: 1 };
+    } else if (arm) {
         // Braço que desce além da cintura (espada pendurada): abaixo das pernas só entra o que fica fora delas
         const [x0, y0, x1, y1] = arm;
         const rects = y1 > legStart
